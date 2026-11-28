@@ -1,93 +1,86 @@
 package mind.beta.screens.hud;
 
-import mind.beta.util.render.theme.ThemeColors;
-import mind.beta.util.render.theme.BackgroundMode;
-import mind.beta.util.render.pipeline.BlurPipeline;
-import net.minecraft.util.Identifier;
-import mind.beta.Initialization;
-import mind.beta.screens.clickgui.impl.background.render.GuiTheme;
-import mind.beta.util.render.Render2D;
 import java.awt.Color;
+import java.util.Arrays;
+import mind.beta.screens.clickgui.GuiPreferences;
+import mind.beta.screens.clickgui.component.Motion;
+import mind.beta.util.render.Render2D;
+import mind.beta.util.render.pipeline.FrostedGlassPipeline;
 
-
-final class HudPanelStyle {
-    private static final BlurPipeline MODE_BLUR = new BlurPipeline();
-    private static final Identifier BACKGROUND =
-            Identifier.of("mind", "textures/background/pink.png");
-    private static final float IMAGE_ASPECT = 5120f / 2880f;
-    private static final float IMAGE_BLUR = 2.5f;
-
+public final class HudPanelStyle {
+    private static FrostedGlassPipeline glass;
+    private static final float[] radii = new float[4];
+    private static float dark, blur, dim;
+    private static int accentColor;
+    private static long lastFrame;
     private HudPanelStyle() {}
-
-    static int accent(int alpha) {
-        return ThemeColors.accentText(clampAlpha(alpha));
+    public static void beginFrame() {
+        var p = GuiPreferences.INSTANCE;
+        long now = System.nanoTime();
+        float dt = lastFrame == 0 ? 1 : Math.min(.1f, (now-lastFrame)/1e9f);
+        int target = switch(p.accent) { case 0 -> 0xff777f8e; case 2 -> 0xff568e69; default -> 0xff9277bd; };
+        if(lastFrame == 0) { dark=p.dark?1:0; blur=p.blur?1:0; accentColor=target; }
+        else { dark=Motion.approach(dark,p.dark?1:0,dt,18); blur=Motion.approach(blur,p.blur?1:0,dt,18); accentColor=Motion.mix(accentColor,target,1-(float)Math.exp(-dt*18)); }
+        dim=lastFrame==0?p.dimming/100f:Motion.approach(dim,p.dimming/100f,dt,16);
+        lastFrame=now;
+        if(glass != null) { glass.beginFrame(); }
     }
-
-    static int text(int alpha) {
-        return ThemeColors.color(228, 232, 238, clampAlpha(alpha)).getRGB();
+    public static void close() { if(glass != null) { glass.close(); glass=null; } }
+    static int alpha(int color,int a) { return (Math.clamp(a,0,255)<<24)|(color&0xffffff); }
+    private static int tone(int light,int night) { return Motion.mix(light,night,dark); }
+    private static int surfaceTone(int light,int night) { return tone(light,Motion.mix(night,0xff08090b,dim)); }
+    static int accent(int a) { return alpha(accentColor==0?0xff9277bd:accentColor,a); }
+    static int text(int a) { return alpha(tone(0xff354152,0xffe2e5eb),a); }
+    static int muted(int a) { return alpha(tone(0xff596779,0xffa1a8b5),a); }
+    static int field(int a) { return alpha(surfaceTone(0xfff3f6f9,0xff30343d),a); }
+    static int line(int a) { return alpha(surfaceTone(0xffcbd6e2,0xff414651),a); }
+    static int track(int a) { return alpha(surfaceTone(0xffd5e0ec,0xff484e5a),a); }
+    static Color color(int r,int g,int b,int a) {
+        if(r==0 && g==128 && b==255) return new Color(accent(a),true);
+        if((r>=225 && g>=228 && b>=234)) return new Color(text(a),true);
+        if(r==8 && g==18 && b==30) return new Color(track(a),true);
+        if(r>=100 && r<=180 && g>=r && b>=g && b-r<=32) return new Color(muted(a),true);
+        return new Color(r,g,b,Math.clamp(a,0,255));
     }
-
-    static void panel(float x, float y, float width, float height, float radius, int alpha) {
-        panel(x, y, width, height, radius, alpha, false);
+    static void panel(float x,float y,float w,float h,float radius,int a) {
+        surface(x,y,w,h,5f,a);
     }
-
-    static void originalPanel(float x, float y, float width, float height, float radius, int alpha) {
-        panel(x, y, width, height, radius, alpha, true);
+    static void island(float x,float y,float w,float h,float radius,int a) {
+        surface(x,y,w,h,radius,a);
     }
-
-    private static void panel(float x, float y, float width, float height, float radius, int alpha, boolean original) {
-        if (width <= 0f || height <= 0f || alpha <= 0) return;
-        int opacity = clampAlpha(alpha);
-        if (BackgroundMode.isBlur()) {
-            int accent = ThemeColors.selected().accent();
-            int baseR = ThemeColors.isLight() ? 247 : 16;
-            int baseG = ThemeColors.isLight() ? 249 : 21;
-            int baseB = ThemeColors.isLight() ? 253 : 32;
-            float tint = ThemeColors.isLight() ? .12f : .30f;
-            int red = Math.round(baseR * (1f - tint) + ((accent >>> 16) & 255) * tint);
-            int green = Math.round(baseG * (1f - tint) + ((accent >>> 8) & 255) * tint);
-            int blue = Math.round(baseB * (1f - tint) + (accent & 255) * tint);
-            int overlayAlpha = Math.round(opacity * (ThemeColors.isLight() ? .48f : .68f));
-            int overlay = (overlayAlpha << 24) | (red << 16) | (green << 8) | blue;
-            MODE_BLUR.drawBlur(x, y, width, height, 15f,
-                    new float[]{radius, radius, radius, radius}, overlay);
-            return;
-        }
-        if (!original && ThemeColors.isLight()) {
-            Render2D.rect(x, y, width, height,
-                    (opacity << 24) | 0xF7F9FD, radius);
-            return;
-        }
-        float aspect = width / height;
-        float uSpan = Math.min(1f, aspect / IMAGE_ASPECT);
-        float vSpan = Math.min(1f, IMAGE_ASPECT / aspect);
-        float u0 = (1f - uSpan) * 0.5f;
-        float v0 = (1f - vSpan) * 0.5f;
-        int color = original ? (opacity << 24) | 0xFFFFFF : ThemeColors.textureTint(opacity);
-        Initialization.getInstance().getManager().getRenderCore().getTexturePipeline()
-                .drawBlurredTexture(BACKGROUND, x, y, width, height,
-                        u0, v0, u0 + uSpan, v0 + vSpan,
-                        new int[]{color, color, color, color},
-                        new float[]{radius, radius, radius, radius}, IMAGE_BLUR);
-        float fade = opacity / 255f;
-        Render2D.rect(x, y, width, height,
-                original
-                        ? new Color(0, 64, 128, Math.round(42f * fade)).getRGB()
-                        : ThemeColors.color(0, 64, 128, Math.round(42f * fade)).getRGB(), radius);
-        Render2D.rect(x, y, width, height,
-                original
-                        ? new Color(GuiTheme.PANEL_RED, GuiTheme.PANEL_GREEN, GuiTheme.PANEL_BLUE,
-                                Math.round(175f * fade)).getRGB()
-                        : ThemeColors.color(GuiTheme.PANEL_RED, GuiTheme.PANEL_GREEN, GuiTheme.PANEL_BLUE,
-                                Math.round(175f * fade)).getRGB(), radius);
+    static void islandUnion(float x,float y,float w,float h,float r,float sx,float sy,float sw,float sh,float join,int a) {
+        if(a<=0) return;
+        if(glass==null) { glass=new FrostedGlassPipeline(); glass.beginFrame(); }
+        int card=surfaceTone(0xfffafcfe,0xff2b2e36);
+        float tint=1-blur*(1-(.24f*(1-dark)+(.12f+.55f*dim)*dark));
+        glass.setPureBlur(false);
+        glass.setOpacity(a/255f);
+        try { glass.drawIslandUnion(x,y,w,h,r,sx,sy,sw,sh,join,24,alpha(card,Math.round(255*tint))); }
+        finally { glass.setOpacity(1); }
     }
-
-    static void headerDivider(float x, float y, float width, int alpha) {
-        Render2D.rect(x + 8f, y + 19f, Math.max(0f, width - 16f), 0.6f,
-                ThemeColors.color(0, 128, 255, Math.round(32f * clampAlpha(alpha) / 255f)).getRGB());
+    private static void surface(float x,float y,float w,float h,float radius,int a) {
+        if(w<=0 || h<=0 || a<=0) return;
+        radius=Math.min(radius,Math.min(w,h)*.5f);
+        int card=surfaceTone(0xfffafcfe,0xff2b2e36);
+        if(blur>0) {
+            if(glass==null) { glass=new FrostedGlassPipeline(); glass.beginFrame(); }
+            Arrays.fill(radii,radius);
+            glass.setPureBlur(false);
+            glass.setOpacity(Math.clamp(a/255f,0,1));
+            float tint=1-blur*(1-(.24f*(1-dark)+(.12f+.55f*dim)*dark));
+            try { glass.drawBlur(x,y,w,h,24,radii,alpha(card,Math.round(255*tint))); }
+            finally { glass.setOpacity(1); }
+        } else Render2D.rect(x,y,w,h,alpha(card,a),radius);
     }
-
-    private static int clampAlpha(int alpha) {
-        return Math.max(0, Math.min(255, alpha));
+    static void originalPanel(float x,float y,float w,float h,float radius,int a) { panel(x,y,w,h,radius,a); }
+    static void keyBox(float x,float y,float w,float h,int a) {
+        if(w<=0 || h<=0 || a<=0) return;
+        float r=Math.min(3,Math.min(w,h)*.5f);
+        Render2D.rect(x,y,w,h,field(Math.round(a*(1-.65f*blur))),r);
+        Render2D.outline(x,y,w,h,.5f,line(a),r);
     }
+    static void separator(float x,float y,float w,float h,float opacity) {
+        if(w>0 && h>0) Render2D.rect(x,y,w,h,line(Math.round(255*Math.clamp(opacity,0,1))),0);
+    }
+    static void headerDivider(float x,float y,float width,int a) { separator(x+4,y+19,Math.max(0,width-8),.5f,a/255f); }
 }

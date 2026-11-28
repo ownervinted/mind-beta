@@ -1,7 +1,3 @@
-/*
- * Copyright (c) Mind beta
- */
-
 package mind.beta.modules.impl.combat;
 
 import net.minecraft.entity.LivingEntity;
@@ -51,19 +47,19 @@ public class HitSound extends ModuleStructure {
             playRandomMoan(vol, 1.0f);
         }
 
-        if (soundType.isSelected("Metallic")) {
-            SoundManager.playSound(SoundManager.METALLIC, vol, 1.0f);
+        if (soundType.isSelected("Gamesense") || soundType.isSelected("Metallic")) {
+            SoundManager.playSoundDirect(SoundManager.METALLIC, vol, 1.0f);
         }
 
         if (soundType.isSelected("Crime")) {
-            SoundManager.playSound(SoundManager.CRIME, vol, 1.0f);
+            SoundManager.playSoundDirect(SoundManager.CRIME, vol, 1.0f);
         }
 
         if (soundType.isSelected("Amethyst")) {
             playRandomAmethyst(vol);
         }
         if(soundType.isSelected("Soft")) {
-            SoundManager.playSound(SoundManager.SOFT, vol, 1.0f);
+            SoundManager.playSoundDirect(SoundManager.SOFT, vol, 1.0f);
         }
     }
 
@@ -71,10 +67,10 @@ public class HitSound extends ModuleStructure {
         int random = ThreadLocalRandom.current().nextInt(4);
 
         switch (random) {
-            case 0 -> SoundManager.playSound(SoundManager.MOAN1, volume, pitch);
-            case 1 -> SoundManager.playSound(SoundManager.MOAN2, volume, pitch);
-            case 2 -> SoundManager.playSound(SoundManager.MOAN3, volume, pitch);
-            case 3 -> SoundManager.playSound(SoundManager.MOAN4, volume, pitch);
+            case 0 -> SoundManager.playSoundDirect(SoundManager.MOAN1, volume, pitch);
+            case 1 -> SoundManager.playSoundDirect(SoundManager.MOAN2, volume, pitch);
+            case 2 -> SoundManager.playSoundDirect(SoundManager.MOAN3, volume, pitch);
+            case 3 -> SoundManager.playSoundDirect(SoundManager.MOAN4, volume, pitch);
         }
     }
 

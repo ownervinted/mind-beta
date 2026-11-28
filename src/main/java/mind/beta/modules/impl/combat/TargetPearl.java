@@ -1,6 +1,6 @@
-/**
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.combat;
 
@@ -16,7 +16,7 @@ import mind.beta.modules.module.ModuleStructure;
 import mind.beta.modules.module.category.ModuleCategory;
 import mind.beta.modules.module.setting.implement.BindSetting;
 import mind.beta.modules.module.setting.implement.SelectSetting;
-import mind.beta.screens.clickgui.impl.settingsrender.BindComponent;
+import mind.beta.util.modules.BindKeys;
 import mind.beta.util.Instance;
 import mind.beta.util.inventory.InventoryUtils;
 import net.minecraft.entity.Entity;
@@ -315,7 +315,7 @@ public class TargetPearl extends ModuleStructure {
         }
 
         if (bindType == 2) {
-            return bindKey == BindComponent.MIDDLE_MOUSE_BIND
+            return bindKey == BindKeys.MIDDLE_MOUSE_BIND
                     && event.type() == InputUtil.Type.MOUSE
                     && event.key() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
         }

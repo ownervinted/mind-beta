@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.combat.aura.mace;
 
@@ -25,7 +25,7 @@ import mind.beta.modules.impl.combat.aura.impl.LinearRotation;
 import mind.beta.modules.module.ModuleStructure;
 import mind.beta.modules.module.setting.implement.BindSetting;
 import mind.beta.modules.module.setting.implement.SelectSetting;
-import mind.beta.screens.clickgui.impl.settingsrender.BindComponent;
+import mind.beta.util.modules.BindKeys;
 import mind.beta.util.inventory.InventoryUtils;
 import mind.beta.util.inventory.MovementController;
 import mind.beta.util.inventory.SwapSettings;
@@ -199,7 +199,7 @@ public final class MaceThrowManager implements IMinecraft {
         }
 
         if (bindType == 2) {
-            return bindKey == BindComponent.MIDDLE_MOUSE_BIND
+            return bindKey == BindKeys.MIDDLE_MOUSE_BIND
                     && event.type() == InputUtil.Type.MOUSE
                     && event.key() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
         }

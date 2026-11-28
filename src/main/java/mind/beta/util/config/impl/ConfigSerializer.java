@@ -54,6 +54,7 @@ public class ConfigSerializer {
         moduleJson.addProperty("key", module.getKey());
         moduleJson.addProperty("type", module.getType());
         moduleJson.addProperty("favorite", module.isFavorite());
+        moduleJson.addProperty("bindVisible", module.isBindVisible());
 
         JsonObject settingsJson = new JsonObject();
         for (Setting setting : module.settings()) {
@@ -182,8 +183,9 @@ public class ConfigSerializer {
         if (moduleJson.has("key")) {
             module.setKey(moduleJson.get("key").getAsInt());
         }
-        if (moduleJson.has("type")) {
-            module.setType(moduleJson.get("type").getAsInt());
+        module.setType(moduleJson.has("type") && moduleJson.get("type").getAsInt() == 2 ? 2 : 1);
+        if (moduleJson.has("bindVisible")) {
+            module.setBindVisible(moduleJson.get("bindVisible").getAsBoolean());
         }
         if (moduleJson.has("favorite")) {
             module.setFavorite(moduleJson.get("favorite").getAsBoolean());

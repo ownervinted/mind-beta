@@ -8,10 +8,16 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import mind.beta.modules.impl.render.Ambience;
 
 @Mixin(WeatherRendering.class)
 public class WeatherRenderingMixin {
+    @Inject(method = "renderPrecipitation", at = @At("HEAD"), cancellable = true)
+    private void hideVanillaRain(CallbackInfo ci) {
+        Ambience ambience = Ambience.getInstance();
+        if (ambience != null && (ambience.isShaderRainActive() || ambience.isShaderSnowActive())) ci.cancel();
+    }
 
     @Inject(
             method = "getPrecipitationAt",
@@ -29,18 +35,18 @@ public class WeatherRenderingMixin {
             return;
         }
 
-        if (ambience.weather.isSelected("Clear")) {
+        if (ambience.isWeather("Clear")) {
             cir.setReturnValue(Biome.Precipitation.NONE);
             return;
         }
 
-        if (ambience.weather.isSelected("Snow")) {
+        if (ambience.isWeather("Snow")) {
             cir.setReturnValue(Biome.Precipitation.SNOW);
             return;
         }
 
-        if (ambience.weather.isSelected("Rain")
-                || ambience.weather.isSelected("Thunderstorm")) {
+        if (ambience.isWeather("Rain")
+                || ambience.isWeather("Thunderstorm")) {
             cir.setReturnValue(Biome.Precipitation.RAIN);
         }
     }

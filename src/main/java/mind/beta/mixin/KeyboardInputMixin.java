@@ -1,4 +1,4 @@
-/* Copyright Mind */
+
 package mind.beta.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;

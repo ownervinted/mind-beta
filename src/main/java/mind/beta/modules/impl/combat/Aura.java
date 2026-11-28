@@ -1,16 +1,12 @@
-/* Copyright Mind */
+
 
 package mind.beta.modules.impl.combat;
 
 import lombok.Getter;
 import lombok.experimental.NonFinal;
 import mind.beta.modules.impl.combat.aura.*;
-import mind.beta.modules.impl.combat.aura.rotations.MatrixRotation;
-import mind.beta.modules.impl.combat.aura.rotations.ExtendedRotation;
-import mind.beta.modules.impl.combat.aura.rotations.BehavioralRotation;
 import mind.beta.modules.impl.combat.aura.rotations.PolarRotation;
-import mind.beta.modules.impl.combat.aura.rotations.CustomRotation;
-import mind.beta.modules.impl.combat.aura.custom.RotationBuilder;
+import mind.beta.modules.impl.combat.aura.rotations.SmartRotation;
 import mind.beta.modules.impl.combat.aura.custom.RotationBuilderSettings;
 import mind.beta.modules.module.setting.implement.BooleanSetting;
 import mind.beta.modules.module.setting.implement.MultiSelectSetting;
@@ -27,6 +23,7 @@ import mind.beta.Initialization;
 import mind.beta.events.api.EventHandler;
 import mind.beta.events.api.types.EventType;
 import mind.beta.events.impl.InputEvent;
+import mind.beta.events.impl.DrawEvent;
 import mind.beta.events.impl.RotationUpdateEvent;
 import mind.beta.events.impl.TickEvent;
 import mind.beta.events.impl.WorldRenderEvent;
@@ -41,7 +38,6 @@ import mind.beta.modules.impl.movement.ElytraTarget;
 import mind.beta.modules.impl.movement.Scaffold;
 import mind.beta.modules.module.ModuleStructure;
 import mind.beta.modules.module.category.ModuleCategory;
-import mind.beta.scripting.extensions.LuaExtensionRegistry;
 import mind.beta.util.Instance;
 import mind.beta.util.render.Render3D;
 import mind.beta.util.math.TaskPriority;
@@ -107,10 +103,10 @@ public class Aura extends ModuleStructure {
 
 
     private final SelectSetting mode = new SelectSetting("Rotation")
-            .value("Matrix", "Extended", "Behavioral", "Polar", "Custom")
-            .selected("Matrix");
+            .value("Polar", "Smart")
+            .selected("Polar");
 
-    public boolean isCustomRotationSelected() { return mode.isSelected("Custom"); }
+    public boolean isCustomRotationSelected() { return false; }
 
     private final RotationBuilderSettings customSettings = new RotationBuilderSettings(this::isCustomRotationSelected);
 
@@ -119,7 +115,7 @@ public class Aura extends ModuleStructure {
     public void refreshCustomRotationSettings() { customSettings.applyProfile(); }
     public void reloadCustomRotationSettings() { customSettings.applyProfile(); }
 
-    private final BooleanSetting rotationDebug = new BooleanSetting("Rotation Debug", "Shows silent rotation point")
+    private final BooleanSetting rotationDebug = new BooleanSetting("Rotation Debug", "Shows rotation point, prediction and trajectory")
             .setValue(false);
 
     private final SelectSetting moveFix = new SelectSetting("Movement Correction")
@@ -180,15 +176,18 @@ public class Aura extends ModuleStructure {
     @Getter
     private final BooleanSetting maceOnFall = new BooleanSetting(
             "Mace On Fall",
-            "Swap to mace from hotbar when falling more than 5 blocks"
+            "Swap to mace when a vanilla smash is available"
     )
             .setValue(false);
 
-    private final MaceResolver maceResolver = new MaceResolver(maceOnFall, attackrange);
+    @Getter
+    private final BooleanSetting smartMiss = new BooleanSetting("Smart Miss", "Simulate imperfect accuracy in combat tests").setValue(false);
 
-    public SelectSetting getMaceResolver() {
-        return maceResolver.getSetting();
-    }
+    @Getter
+    private final SliderSettings hitChance = new SliderSettings("Hit Chance", "Target accuracy percentage")
+            .range(80f, 100f).setValue(95f).visible(() -> smartMiss.isValue());
+
+    private final MaceResolver maceResolver = new MaceResolver(maceOnFall, attackrange);
 
     public MaceResolver getMaceResolverController() {
         return maceResolver;
@@ -196,33 +195,8 @@ public class Aura extends ModuleStructure {
 
     public Aura() {
         super("Aura", ModuleCategory.COMBAT);
-        LuaExtensionRegistry.getInstance().bindAuraModeSetting(mode, "Matrix");
         settings(
                 mode,
-                customSettings.topDivider,
-                customSettings.section,
-                customSettings.editorDivider,
-                customSettings.aim,
-                customSettings.stickyPoint,
-                customSettings.outside,
-                customSettings.leadTicks,
-                customSettings.jitter,
-                customSettings.acquire,
-                customSettings.track,
-                customSettings.returning,
-                customSettings.yaw,
-                customSettings.pitch,
-                customSettings.acceleration,
-                customSettings.deceleration,
-                customSettings.smoothing,
-                customSettings.snapOutsideSpeed,
-                customSettings.snapHoldTicks,
-                customSettings.snapReturnSpeed,
-                customSettings.snapTriggerTicks,
-                customSettings.curve,
-                customSettings.multiPoints,
-                customSettings.pointSwitchTicks,
-                customSettings.bottomDivider,
                 rotationDebug,
                 attackrange,
                 lookrange,
@@ -236,8 +210,8 @@ public class Aura extends ModuleStructure {
                 checkCrit,
                 smartCrits,
                 maceOnFall,
-                maceResolver.getSetting(),
-                maceResolver.getPredictionSetting()
+                smartMiss,
+                hitChance
         );
     }
 
@@ -255,66 +229,18 @@ public class Aura extends ModuleStructure {
 
     private final RotationManager controller = RotationManager.INSTANCE;
 
-    private final RotationMode matrixRotation = new MatrixRotation();
-    private final RotationMode customRotation = new CustomRotation();
-    private final RotationMode extendedRotation = new ExtendedRotation();
-    private final RotationMode behavioralRotation = new BehavioralRotation();
     private final PolarRotation polarRotation = new PolarRotation();
-
-    private final RotationConfig matrixConfig =
-            new RotationConfig(
-                    92.0f,
-                    60.0f,
-                    80.0f,
-                    86.0f,
-                    73.0f,
-                    0.82f,
-                    0.70f,
-                    0.92f
-            );
-
-    private final RotationConfig extendedConfig =
-            new RotationConfig(
-                    90.0f,
-                    58.0f,
-                    60.0f,
-                    82.0f,
-                    62.0f,
-                    0.72f,
-                    0.66f,
-                    0.94f
-            );
-
-    private final RotationConfig behavioralConfig =
-            new RotationConfig(
-                    90.0f,
-                    120.0f,
-                    76.0f,
-                    88.0f,
-                    98.0f,
-                    1.4f,
-                    1.66f,
-                    1.5f
-            );
+    private final SmartRotation smartRotation = new SmartRotation();
 
     private final RotationConfig polarConfig =
             new RotationConfig(90.0f, 72.0f, 60.0f, 72.0f, 42.0f, 0.72f, 0.66f, 1.0f);
 
-    private final RotationConfig luaFallbackConfig =
-            new RotationConfig(
-                    30.0f,
-                    18.0f,
-                    15.0f,
-                    45.0f,
-                    25.0f,
-                    0.34f,
-                    0.34f,
-                    1.0f
-            );
-
     @Override
     public void activate() {
         polarRotation.reset();
+        if (controller.getSmartReturn() != smartRotation) {
+            smartRotation.reset();
+        }
         jumpBlockWaitingForGround = false;
         jumpBlockUntilMs = 0L;
         moveFixReturnTarget = null;
@@ -361,6 +287,10 @@ public class Aura extends ModuleStructure {
 
     @EventHandler
     private void onWorldRender(WorldRenderEvent event) {
+        if (showSmartDebug()) {
+            smartRotation.drawDebug();
+            return;
+        }
         if (!rotationDebug.isValue() || !isState() || mc.player == null || mc.world == null || target == null || !target.isAlive()) {
             return;
         }
@@ -388,6 +318,21 @@ public class Aura extends ModuleStructure {
                 true,
                 false
         );
+    }
+
+    @EventHandler
+    private void onSmartDebugDraw(DrawEvent event) {
+        if (showSmartDebug()) {
+            event.getDrawContext().drawTextWithShadow(mc.textRenderer, smartRotation.debugStatus(), 8, 8, 0xFFFFFFFF);
+            event.getDrawContext().drawTextWithShadow(mc.textRenderer, smartRotation.debugDynamics(), 8, 20, 0xFFB9DFFF);
+        }
+    }
+
+    private boolean showSmartDebug() {
+        return rotationDebug.isValue() && mode.isSelected("Smart") && mc.player != null && mc.world != null
+                && controller.getRotationOwner() == this
+                && (controller.getSmartReturn() == smartRotation
+                    || (target != null && target.isAlive() && controller.getTrackedEntity() == target));
     }
 
 
@@ -1217,73 +1162,11 @@ public class Aura extends ModuleStructure {
     }
 
     public RotationMode getSmoothMode() {
-        if (isCustomRotationSelected()) customSettings.sync();
-        if (!mode.isSelected("Polar")) {
-            polarRotation.reset();
-        }
-        RotationMode luaRotation = LuaExtensionRegistry.getInstance()
-                .getAuraRotationMode(mode.getSelected());
-        if (luaRotation != null) {
-            return luaRotation;
-        }
-
-        return switch (mode.getSelected()) {
-            case "Matrix" -> matrixRotation;
-            case "Extended" -> extendedRotation;
-            case "Behavioral" -> behavioralRotation;
-            case "Polar" -> polarRotation;
-            case "Custom" -> customRotation;
-            default -> matrixRotation;
-        };
+        return mode.isSelected("Smart") ? smartRotation : polarRotation;
     }
 
     private RotationSelection resolveRotationSelection() {
-        if (isCustomRotationSelected()) customSettings.sync();
-        LuaExtensionRegistry registry = LuaExtensionRegistry.getInstance();
-        RotationMode luaRotation = registry.getAuraRotationMode(mode.getSelected());
-
-        if (luaRotation != null) {
-            RotationConfig profile = registry.getAuraRotationConfig(
-                    mode.getSelected(),
-                    luaFallbackConfig,
-                    target
-            );
-            profile = maceResolver.resolveRotationConfig(profile, target);
-            return new RotationSelection(luaRotation, profile);
-        }
-
-        RotationMode selectedMode;
-        RotationConfig profile;
-
-        switch (mode.getSelected()) {
-            case "Matrix" -> {
-                selectedMode = matrixRotation;
-                profile = matrixConfig;
-            }
-            case "Extended" -> {
-                selectedMode = extendedRotation;
-                profile = extendedConfig;
-            }
-            case "Custom" -> {
-                selectedMode = customRotation;
-                profile = RotationBuilder.INSTANCE.active().config();
-            }
-            case "Polar" -> {
-                selectedMode = polarRotation;
-                profile = polarConfig;
-            }
-            case "Behavioral" -> {
-                selectedMode = behavioralRotation;
-                profile = behavioralConfig;
-            }
-            default -> {
-                selectedMode = matrixRotation;
-                profile = matrixConfig;
-            }
-        }
-
-        profile = maceResolver.resolveRotationConfig(profile, target);
-        return new RotationSelection(selectedMode, profile);
+        return new RotationSelection(getSmoothMode(), maceResolver.resolveRotationConfig(polarConfig, target));
     }
 
     private record RotationSelection(RotationMode mode, RotationConfig profile) {

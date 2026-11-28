@@ -24,7 +24,6 @@ import mind.beta.events.impl.DrawEvent;
 import mind.beta.events.impl.HotbarItemRenderEvent;
 import mind.beta.modules.impl.render.Hud;
 import mind.beta.modules.impl.render.NoRender;
-import mind.beta.screens.clickgui.ClickGui;
 import mind.beta.util.render.Render2D;
 
 @Mixin(InGameHud.class)
@@ -37,9 +36,37 @@ public abstract class InGameHudMixin implements IMinecraft {
     @Unique
     private int mindCurrentHotbarIndex = 0;
 
-    @Inject(method = "renderHotbar", at = @At("HEAD"))
+    @Inject(method = "renderHotbar", at = @At("HEAD"), cancellable = true)
     private void onRenderHotbarStart(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         mindCurrentHotbarIndex = 0;
+        if (mind.beta.screens.hud.Hotbar.replacesVanilla(client)) ci.cancel();
+    }
+
+    @Inject(method = "renderStatusBars", at = @At("HEAD"), cancellable = true)
+    private void mindStatusBars(DrawContext context, CallbackInfo ci) {
+        if (mind.beta.screens.hud.Hotbar.replacesStatus(client)) ci.cancel();
+    }
+
+    @Inject(method = "renderMountHealth", at = @At("HEAD"), cancellable = true)
+    private void mindMountHealth(DrawContext context, CallbackInfo ci) {
+        if (mind.beta.screens.hud.Hotbar.replacesStatus(client)) ci.cancel();
+    }
+
+    @WrapOperation(method = "renderMainHud", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/bar/Bar;renderBar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V"), require = 0)
+    private void mindExperienceBar(net.minecraft.client.gui.hud.bar.Bar bar, DrawContext context, RenderTickCounter ticks, Operation<Void> original) {
+        if (mind.beta.screens.hud.Hotbar.replacesStatus(client) && bar instanceof net.minecraft.client.gui.hud.bar.ExperienceBar) return;
+        original.call(bar, context, ticks);
+    }
+
+    @WrapOperation(method = "renderMainHud", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/bar/Bar;renderAddons(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V"), require = 0)
+    private void mindExperienceAddons(net.minecraft.client.gui.hud.bar.Bar bar, DrawContext context, RenderTickCounter ticks, Operation<Void> original) {
+        if (mind.beta.screens.hud.Hotbar.replacesStatus(client) && bar instanceof net.minecraft.client.gui.hud.bar.ExperienceBar) return;
+        original.call(bar, context, ticks);
+    }
+
+    @WrapOperation(method = "renderMainHud", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/bar/Bar;drawExperienceLevel(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/font/TextRenderer;I)V"), require = 0)
+    private void mindExperienceLevel(DrawContext context, net.minecraft.client.font.TextRenderer renderer, int level, Operation<Void> original) {
+        if (!mind.beta.screens.hud.Hotbar.replacesStatus(client)) original.call(context, renderer, level);
     }
 
     @WrapOperation(
@@ -122,7 +149,7 @@ public abstract class InGameHudMixin implements IMinecraft {
 
     @Unique
     private boolean shouldRenderHud(Screen screen) {
-        if (screen == null) return true;
+        if (screen == null || screen instanceof ChatScreen || screen instanceof mind.beta.screens.clickgui.LightClickGui) return false;
         if (isLoadingScreen(screen)) return false;
         return true;
     }

@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.combat;
 

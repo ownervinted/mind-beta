@@ -1,4 +1,4 @@
-/* Copyright Mind */
+
 
 package mind.beta.modules.impl.combat.aura.mace;
 
@@ -12,7 +12,6 @@ import mind.beta.modules.impl.combat.aura.RotationManager;
 import mind.beta.modules.impl.combat.aura.attack.AttackExecutor;
 import mind.beta.modules.impl.combat.aura.target.TargetSelector;
 import mind.beta.modules.module.setting.implement.SliderSettings;
-import mind.beta.scripting.extensions.LuaExtensionRegistry;
 
 import java.util.Comparator;
 
@@ -23,7 +22,7 @@ public final class MaceTargeting implements IMinecraft {
     private final MaceResolver resolver;
     private final MacePredictor predictor;
     private final SliderSettings attackRange;
-    private final RotationConfig improvedRotationConfig = new RotationConfig(
+    private final RotationConfig smashRotationConfig = new RotationConfig(
             210.0F,
             180.0F,
             120.0F,
@@ -45,34 +44,12 @@ public final class MaceTargeting implements IMinecraft {
         if (mc.player == null) {
             return 0.0F;
         }
-        return resolver.isCustom()
-                ? LuaExtensionRegistry.getInstance().maceSearchBonus(resolver.getSetting().getSelected(), 0.0F)
-                : predictor.getSearchRangeBonus();
+        return predictor.getSearchRangeBonus();
     }
 
     public void resolve(TargetSelector selector, TargetSelector.EntityFilter filter) {
         if (!resolver.isTargetingPhase() && !predictor.isRelativePredictionActive()) {
             selector.validateTarget(filter::isValid);
-            return;
-        }
-
-        if (resolver.isCustom()) {
-            LuaExtensionRegistry registry = LuaExtensionRegistry.getInstance();
-            selector.validateTargetSorted(
-                    entity -> filter.isValid(entity)
-                            && registry.maceCandidate(
-                            resolver.getSetting().getSelected(),
-                            entity,
-                            isStrictReachCandidate(entity)
-                    ),
-                    Comparator.comparingDouble(entity ->
-                            registry.maceScore(
-                                    resolver.getSetting().getSelected(),
-                                    entity,
-                                    targetDistanceSq(entity)
-                            )
-                    )
-            );
             return;
         }
 
@@ -104,12 +81,7 @@ public final class MaceTargeting implements IMinecraft {
     }
 
     public boolean isSmashCandidate(LivingEntity entity) {
-        boolean fallback = isStrictReachCandidate(entity);
-
-        return resolver.isCustom()
-                ? LuaExtensionRegistry.getInstance()
-                .maceCandidate(resolver.getSetting().getSelected(), entity, fallback)
-                : fallback;
+        return isStrictReachCandidate(entity);
     }
 
     public boolean canReachForcedMaceTarget(
@@ -138,7 +110,7 @@ public final class MaceTargeting implements IMinecraft {
             LivingEntity target
     ) {
         return shouldBoostRotation(target)
-                ? improvedRotationConfig
+                ? smashRotationConfig
                 : normal;
     }
 
@@ -147,22 +119,15 @@ public final class MaceTargeting implements IMinecraft {
             return false;
         }
 
-        if (resolver.isCustom()) {
-            return LuaExtensionRegistry.getInstance()
-                    .maceBoostRotation(resolver.getSetting().getSelected(), target, false);
-        }
-
         if (isCurrentReachValid(target)) {
-            if (resolver.isVanilla() && resolver.isVanillaSmashReady()) {
+            if (resolver.isVanillaSmashReady()) {
                 return true;
             }
-            return resolver.isImproved() || predictor.isRelativePredictionActive();
+            return predictor.isRelativePredictionActive();
         }
 
         if (!predictor.isRelativePredictionActive()) {
-            return resolver.isImproved()
-                    && resolver.isTargetingPhase()
-                    && predictor.isPredictiveCandidate(target);
+            return false;
         }
 
         MacePredictor.ContactPrediction prediction = predictor.getPrediction(target);
@@ -173,15 +138,6 @@ public final class MaceTargeting implements IMinecraft {
     public boolean canPreSwapForTarget(LivingEntity target) {
         if (mc.player == null || target == null || !target.isAlive()) {
             return false;
-        }
-
-        if (resolver.isCustom()) {
-            return LuaExtensionRegistry.getInstance()
-                    .macePreSwap(
-                            resolver.getSetting().getSelected(),
-                            target,
-                            resolver.canPreSwapNow()
-                    );
         }
 
         if (!resolver.canPreSwapNow()) {
@@ -207,13 +163,7 @@ public final class MaceTargeting implements IMinecraft {
             return fallback;
         }
 
-        if (resolver.isCustom()) {
-            return LuaExtensionRegistry.getInstance()
-                    .maceResolvePoint(resolver.getSetting().getSelected(), target, fallback);
-        }
-
-        if (resolver.isVanilla()
-                && resolver.isVanillaSmashReady()
+        if (resolver.isVanillaSmashReady()
                 && isCurrentReachValid(target)) {
             return stablePointInsideBox(target.getBoundingBox(), mc.player.getEyePos());
         }

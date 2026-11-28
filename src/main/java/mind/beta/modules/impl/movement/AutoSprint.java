@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.movement;
 
@@ -70,7 +70,7 @@ public class AutoSprint extends ModuleStructure {
     }
 
     private void processSprint() {
-        if (AttackManager.isLegitSprintResetPending()) {
+        if (LongJump.isSprintBlocked() || AttackManager.isLegitSprintResetPending()) {
             if (mc.player.isSprinting()) {
                 mc.player.setSprinting(false);
             }

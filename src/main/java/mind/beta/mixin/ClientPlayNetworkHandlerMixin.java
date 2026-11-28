@@ -21,6 +21,7 @@ import mind.beta.events.impl.ChatEvent;
 import mind.beta.events.impl.GameLeftEvent;
 import mind.beta.events.impl.WorldChangeEvent;
 import mind.beta.modules.impl.render.Particles;
+import mind.beta.screens.hud.SatelliteIsland;
 
 @Mixin(ClientPlayNetworkHandler.class)
 public abstract class ClientPlayNetworkHandlerMixin implements IMinecraft {
@@ -69,9 +70,11 @@ public abstract class ClientPlayNetworkHandlerMixin implements IMinecraft {
 
     @Inject(method = "onEntityStatus", at = @At("HEAD"), cancellable = true)
     private void onEntityStatus(EntityStatusS2CPacket packet, CallbackInfo ci) {
+        if (!mc.isOnThread() || mc.world == null) return;
         if (packet.getStatus() == 35) {
             Entity entity = packet.getEntity(mc.world);
             if (entity != null) {
+                if (entity == mc.player) SatelliteIsland.totemUsed();
                 Particles particlesMod = Particles.getInstance();
                 if (particlesMod != null && particlesMod.isState() && particlesMod.triggers.isSelected("Totem")) {
                     particlesMod.onTotemPop(entity);

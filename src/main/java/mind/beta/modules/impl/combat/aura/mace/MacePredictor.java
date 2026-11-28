@@ -1,4 +1,4 @@
-/* Copyright Mind */
+
 
 package mind.beta.modules.impl.combat.aura.mace;
 
@@ -7,7 +7,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import mind.beta.IMinecraft;
 import mind.beta.modules.module.setting.implement.BooleanSetting;
-import mind.beta.modules.module.setting.implement.SelectSetting;
 import mind.beta.modules.module.setting.implement.SliderSettings;
 
 public final class MacePredictor implements IMinecraft {
@@ -19,7 +18,6 @@ public final class MacePredictor implements IMinecraft {
     private static final double HORIZONTAL_DRAG = 0.91D;
     private final BooleanSetting maceOnFall;
     private final SliderSettings attackRange;
-    private final SelectSetting predictionSetting;
     private LivingEntity cachedPredictionTarget;
     private Object cachedPredictionPlayer;
     private int cachedPredictionAge = Integer.MIN_VALUE;
@@ -28,14 +26,6 @@ public final class MacePredictor implements IMinecraft {
     public MacePredictor(BooleanSetting maceOnFall, SliderSettings attackRange) {
         this.maceOnFall = maceOnFall;
         this.attackRange = attackRange;
-        predictionSetting = new SelectSetting("Mace Prediction")
-                .value("Disabled", "Relative")
-                .selected("Disabled")
-                .visible(() -> maceOnFall.isValue());
-    }
-
-    public SelectSetting getSetting() {
-        return predictionSetting;
     }
 
     public float getSearchRangeBonus() {
@@ -52,13 +42,8 @@ public final class MacePredictor implements IMinecraft {
         return prediction.reachable() && prediction.earliestContactTick() <= ticks;
     }
 
-    public boolean isRelativePrediction() {
-        return predictionSetting.isSelected("Relative");
-    }
-
     public boolean isRelativePredictionActive() {
-        return isRelativePrediction()
-                && maceOnFall.isValue()
+        return maceOnFall.isValue()
                 && mc.player != null
                 && !mc.player.isOnGround()
                 && mc.player.getVelocity().y < 0.0D;

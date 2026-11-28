@@ -3,6 +3,7 @@ package mind.beta.util.render;
 public final class GuiTransform {
 
     private static boolean active;
+    private static boolean preciseClip;
     private static float scale = 1f;
     private static float centerX;
     private static float centerY;
@@ -11,13 +12,23 @@ public final class GuiTransform {
     }
 
     public static void begin(float newScale, float newCenterX, float newCenterY) {
+        preciseClip = false;
         scale = Math.max(0f, Math.min(1f, newScale));
         centerX = newCenterX;
         centerY = newCenterY;
         active = true;
     }
 
+    public static void beginScaled(float newScale, float newCenterX, float newCenterY) {
+        begin(newScale, newCenterX, newCenterY);
+        scale = Math.max(0f, newScale);
+        preciseClip = true;
+    }
+
+    public static boolean isPreciseClip() { return active && preciseClip; }
+
     public static void end() {
+        preciseClip = false;
         active = false;
         scale = 1f;
         centerX = 0f;

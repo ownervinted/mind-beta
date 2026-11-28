@@ -221,9 +221,9 @@ public class RectPipeline {
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "minecraft:rect_pass",
-                client.getFramebuffer().getColorAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.color(client),
                 OptionalInt.empty(),
-                client.getFramebuffer().getDepthAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.depth(client),
                 OptionalDouble.empty())) {
 
             renderPass.setPipeline(PIPELINE);

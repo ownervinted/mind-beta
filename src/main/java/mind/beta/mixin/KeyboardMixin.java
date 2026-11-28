@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import mind.beta.events.api.EventManager;
 import mind.beta.events.impl.KeyEvent;
-import mind.beta.screens.clickgui.ClickGui;
+import mind.beta.screens.clickgui.LightClickGui;
 import mind.beta.util.config.impl.bind.BindConfig;
 
 @Mixin(Keyboard.class)
@@ -23,12 +23,23 @@ public class KeyboardMixin {
     @Shadow
     private MinecraftClient client;
 
-    @Inject(method = "onKey", at = @At("HEAD"))
+    @Inject(method = "onKey", at = @At("HEAD"), cancellable = true)
     private void onKey(long window, int action, KeyInput input, CallbackInfo ci) {
         if (input.key() != GLFW.GLFW_KEY_UNKNOWN && window == client.getWindow().getHandle()) {
 
-            if (action == 0 && input.key() == BindConfig.getInstance().getBindKey() && canOpenClickGui()) {
-                ClickGui.INSTANCE.openGui();
+            if (action == GLFW.GLFW_PRESS && input.key() == GLFW.GLFW_KEY_INSERT && canOpenClickGui()) {
+                client.setScreen(new LightClickGui());
+                ci.cancel();
+                return;
+            }
+
+            if (action == GLFW.GLFW_REPEAT && input.key() == GLFW.GLFW_KEY_INSERT && client.currentScreen instanceof LightClickGui) {
+                ci.cancel();
+                return;
+            }
+
+            if (action == 0 && input.key() != GLFW.GLFW_KEY_INSERT && input.key() == BindConfig.getInstance().getBindKey() && canOpenClickGui()) {
+                client.setScreen(new LightClickGui());
             }
 
             EventManager.callEvent(new KeyEvent(client.currentScreen, InputUtil.Type.KEYSYM, input.key(), action));

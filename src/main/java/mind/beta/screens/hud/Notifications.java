@@ -1,6 +1,5 @@
 package mind.beta.screens.hud;
 
-import mind.beta.util.render.theme.ThemeColors;
 import net.minecraft.client.gui.DrawContext;
 import org.lwjgl.glfw.GLFW;
 import mind.beta.Initialization;
@@ -9,16 +8,13 @@ import mind.beta.events.api.EventHandler;
 import mind.beta.events.impl.KeyEvent;
 import mind.beta.modules.module.ModuleStructure;
 import mind.beta.modules.module.setting.implement.BindSetting;
-import mind.beta.screens.clickgui.ClickGui;
+import mind.beta.screens.clickgui.LightClickGui;
 import mind.beta.util.animations.Animation;
 import mind.beta.util.animations.Direction;
 import mind.beta.util.animations.OutBack;
-import mind.beta.util.render.Render2D;
 import mind.beta.util.render.font.Fonts;
 
-import java.awt.Color;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 public class Notifications extends AbstractHudElement {
@@ -77,7 +73,7 @@ public class Notifications extends AbstractHudElement {
 
     @Override
     public boolean visible() {
-        return !list.isEmpty();
+        return !SatelliteIsland.routed() && !list.isEmpty();
     }
 
     @EventHandler
@@ -86,7 +82,7 @@ public class Notifications extends AbstractHudElement {
             return;
         }
 
-        if (mc.currentScreen instanceof ClickGui) {
+        if (mc.currentScreen instanceof LightClickGui) {
             return;
         }
 
@@ -135,6 +131,7 @@ public class Notifications extends AbstractHudElement {
 
     @Override
     public void tick() {
+        if (SatelliteIsland.routed()) { list.clear(); return; }
         list.forEach(notification -> {
             if (System.currentTimeMillis() > notification.removeTime
                     || notification.text.contains("Hi I'm a notification")
@@ -193,6 +190,7 @@ public class Notifications extends AbstractHudElement {
             String text,
             long duration
     ) {
+        if (SatelliteIsland.routed()) { SatelliteIsland.offer(text,duration); return; }
         Animation anim =
                 new OutBack()
                         .setMs(700)
@@ -408,23 +406,7 @@ public class Notifications extends AbstractHudElement {
                     HudPanelStyle.accent(iconAlpha)
             );
 
-            Render2D.rect(
-                    startX + 18f,
-                    startY + 4f,
-                    0.7f,
-                    NOTIFICATION_HEIGHT - 8f,
-                    ThemeColors.color(
-                            0,
-                            128,
-                            255,
-                            clampAlpha(
-                                    24f
-                                            * anim
-                                            * alphaFactor
-                            )
-                    ).getRGB(),
-                    0f
-            );
+            HudPanelStyle.separator(startX + 18f, startY + 4f, .5f, NOTIFICATION_HEIGHT - 8f, anim * alphaFactor);
 
             Fonts.MEDIUM.draw(
                     notification.text,

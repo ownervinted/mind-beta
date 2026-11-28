@@ -1,4 +1,4 @@
-/* Copyright Mind */
+
 
 package mind.beta.modules.impl.combat.aura.mace;
 
@@ -38,8 +38,7 @@ public final class MaceAttackController implements IMinecraft {
         }
         processMaceRearmState();
         Aura aura = Aura.getInstance();
-        if (aura != null && (aura.getMaceResolverController().isEnabled()
-                || aura.getMaceResolverController().isRelativePrediction())) {
+        if (aura != null) {
             prepareMacePreSwap();
         }
         processMaceSwapState();
@@ -302,11 +301,12 @@ public final class MaceAttackController implements IMinecraft {
             return false;
         }
 
+        Aura aura = Aura.getInstance();
+
         if (maceRearmState != MaceRearmState.READY) {
             return true;
         }
 
-        Aura aura = Aura.getInstance();
 
         if (maceSwapPending) {
             if (aura == null || !aura.isState() || !aura.getMaceOnFall().isValue()) {
@@ -376,9 +376,7 @@ public final class MaceAttackController implements IMinecraft {
         Aura aura = Aura.getInstance();
         if (aura == null
                 || !aura.isState()
-                || !aura.getMaceOnFall().isValue()
-                || (!aura.getMaceResolverController().isEnabled()
-                && !aura.getMaceResolverController().isRelativePrediction())) {
+                || !aura.getMaceOnFall().isValue()) {
             return;
         }
 

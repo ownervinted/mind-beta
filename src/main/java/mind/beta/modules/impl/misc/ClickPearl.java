@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.misc;
 
@@ -23,7 +23,7 @@ import mind.beta.modules.module.ModuleStructure;
 import mind.beta.modules.module.category.ModuleCategory;
 import mind.beta.modules.module.setting.implement.BindSetting;
 import mind.beta.modules.module.setting.implement.SelectSetting;
-import mind.beta.screens.clickgui.impl.settingsrender.BindComponent;
+import mind.beta.util.modules.BindKeys;
 import mind.beta.util.Instance;
 import mind.beta.util.inventory.InventoryUtils;
 import mind.beta.util.inventory.MovementController;
@@ -81,7 +81,7 @@ public class ClickPearl extends ModuleStructure {
         boolean matches = false;
 
         if (bindType == 2) {
-            if (bindKey == BindComponent.MIDDLE_MOUSE_BIND
+            if (bindKey == BindKeys.MIDDLE_MOUSE_BIND
                     && e.type() == InputUtil.Type.MOUSE
                     && e.key() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
                 matches = true;
@@ -118,9 +118,9 @@ public class ClickPearl extends ModuleStructure {
         if (bindType != 2) return;
 
         boolean matches = false;
-        if (bindKey == BindComponent.SCROLL_UP_BIND && e.getVertical() > 0) {
+        if (bindKey == BindKeys.SCROLL_UP_BIND && e.getVertical() > 0) {
             matches = true;
-        } else if (bindKey == BindComponent.SCROLL_DOWN_BIND && e.getVertical() < 0) {
+        } else if (bindKey == BindKeys.SCROLL_DOWN_BIND && e.getVertical() < 0) {
             matches = true;
         }
 

@@ -20,6 +20,7 @@ public class HudManager {
     public void initElements() {
         if (initialized) return;
 
+        register(new Hotbar());
         register(new Watermark());
         register(new HotKeys());
 
@@ -50,6 +51,7 @@ public class HudManager {
         Hud hud = Hud.getInstance();
         if (hud == null || !hud.isState()) return;
 
+        HudPanelStyle.beginFrame();
         for (HudElement element : elements) {
             if (isElementEnabled(element)) {
                 element.render(context, tickDelta);

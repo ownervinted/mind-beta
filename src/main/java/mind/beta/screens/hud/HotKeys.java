@@ -1,19 +1,16 @@
 package mind.beta.screens.hud;
 
-import mind.beta.util.render.theme.ThemeColors;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 import mind.beta.Initialization;
 import mind.beta.client.draggables.AbstractHudElement;
 import mind.beta.modules.module.ModuleStructure;
-import mind.beta.util.render.Render2D;
 import mind.beta.util.render.GuiTransform;
 import mind.beta.util.render.font.Fonts;
-import mind.beta.screens.clickgui.impl.background.render.GuiTheme;
+import mind.beta.util.render.svg.SvgIcons;
+import mind.beta.util.render.font.FontPipeline;
 import mind.beta.util.string.KeyHelper;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -21,27 +18,19 @@ import java.util.Random;
 
 public class HotKeys extends AbstractHudElement {
 
-    private static final Identifier BACKGROUND_IMAGE =
-            Identifier.of("mind", "textures/background/pink.png");
-    private static final float BACKGROUND_ASPECT = 5120f / 2880f;
-    private static final float BACKGROUND_BLUR = 2.5f;
 
-    private static final float CLOSED_WIDTH = 28f;
-    private static final float MIN_OPEN_WIDTH = 76f;
-    private static final float BASE_HEIGHT = 19f;
+    private static final float CLOSED_WIDTH = 86f;
+    private static final float MIN_OPEN_WIDTH = 86f;
+    private static final float BASE_HEIGHT = 18f;
     private static final float LEFT_WIDTH = 22f;
-    private static final float ROW_HEIGHT = 13f;
+    private static final float ROW_HEIGHT = 14f;
     private static final float VERTICAL_PADDING = 3f;
-    private static final float RADIUS = 9.5f;
-    private static final float FONT_SIZE = 7.0f;
+    private static final float RADIUS = 5f;
+    private static final float FONT_SIZE = 8f;
     private static int accentTextColor() {
-        return ThemeColors.accentText(230);
+        return HudPanelStyle.accent(230);
     }
 
-    private static final int PANEL_R = GuiTheme.PANEL_RED;
-    private static final int PANEL_G = GuiTheme.PANEL_GREEN;
-    private static final int PANEL_B = GuiTheme.PANEL_BLUE;
-    private static final int CONTENT_ALPHA = 175;
 
     private final List<BindEntry> entries = new ArrayList<>();
 
@@ -77,6 +66,7 @@ public class HotKeys extends AbstractHudElement {
         return visibilityAnimation > 0.01f
                 || blurAnimation > 0.01f
                 || hasVisibleEntries()
+                || hasTargetEntries()
                 || isChat(mc.currentScreen);
     }
 
@@ -109,7 +99,7 @@ public class HotKeys extends AbstractHudElement {
                 .getModuleStructures();
 
         for (ModuleStructure module : modules) {
-            if (!module.isState() || module.getKey() == GLFW.GLFW_KEY_UNKNOWN) {
+            if (!module.isState() || !module.isBindVisible() || module.getKey() == GLFW.GLFW_KEY_UNKNOWN) {
                 continue;
             }
 
@@ -135,7 +125,7 @@ public class HotKeys extends AbstractHudElement {
 
             if (now - lastKeyChange >= 1000L) {
                 List<String> keys = List.of("A", "B", "C", "D", "E");
-                currentRandomKey = keys.get(new Random().nextInt(keys.size()));
+                currentRandomKey = "R";
                 lastKeyChange = now;
             }
         }
@@ -155,8 +145,8 @@ public class HotKeys extends AbstractHudElement {
         entries.removeIf(entry -> !entry.visible && entry.animation <= 0f);
 
         boolean chat = isChat(mc.currentScreen);
-        boolean example = !hasTargetEntries() && chat;
-        boolean shouldShow = hasTargetEntries() || example;
+        boolean example = !hasTargetEntries() && !hasVisibleEntries() && chat;
+        boolean shouldShow = hasTargetEntries() || hasVisibleEntries() || chat;
 
         visibilityAnimation = moveLinear(
                 visibilityAnimation,
@@ -194,87 +184,28 @@ public class HotKeys extends AbstractHudElement {
 
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(centerX, centerY);
-        context.getMatrices().scale(open * clickScale, open * clickScale);
+        context.getMatrices().scale(clickScale, clickScale);
         context.getMatrices().translate(-centerX, -centerY);
 
-        GuiTransform.begin(open * clickScale, centerX, centerY);
+        GuiTransform.begin(clickScale, centerX, centerY);
 
         try {
-            renderBackgroundImage(x, y, widthAnimation, heightAnimation, alpha);
-
-            Render2D.rect(
-                    x,
-                    y,
-                    widthAnimation,
-                    heightAnimation,
-                    ThemeColors.color(PANEL_R, PANEL_G, PANEL_B, CONTENT_ALPHA).getRGB(),
-                    RADIUS
-            );
-
-            renderLeftMark(
-                    x,
-                    y,
-                    heightAnimation,
-                    LEFT_WIDTH
-            );
-
-            Render2D.rect(
-                    x + LEFT_WIDTH,
-                    y + 6f,
-                    0.7f,
-                    Math.max(0f, heightAnimation - 12f),
-                    ThemeColors.color(0, 128, 255, 18).getRGB(),
-                    0f
-            );
-
-            float contentX = x + LEFT_WIDTH;
-            float contentWidth = Math.max(0f, widthAnimation - LEFT_WIDTH);
-
+            int opacity = Math.round(alpha * open);
+            HudPanelStyle.island(x, y, widthAnimation, heightAnimation, 7f, opacity);
+            SvgIcons.draw("keyboard", x + 7f, y + 5f, 9f, HudPanelStyle.text(opacity));
+            Fonts.MEDIUM.draw("Hotkeys", x + 21f, y + (BASE_HEIGHT - Fonts.MEDIUM.getHeight(9f)) * .5f, 9f, HudPanelStyle.text(opacity));
+            float currentY = y + BASE_HEIGHT;
+            float keyWidth = keyColumnWidth(example);
             if (example) {
-                renderRow(
-                        "Example Module",
-                        currentRandomKey.toUpperCase(),
-                        contentX,
-                        y + heightAnimation * 0.5f,
-                        contentWidth,
-                        1f
-                );
+                renderRow("Example Module", currentRandomKey, x, currentY + ROW_HEIGHT * .5f, widthAnimation, keyWidth, 1f, opacity);
             } else {
-                float currentY = y + VERTICAL_PADDING;
-
                 for (BindEntry entry : entries) {
-                    if (entry.animation <= 0f) {
-                        continue;
-                    }
-
-                    float rowProgress = easeInOutCubic(entry.animation);
-                    float animatedRowHeight = ROW_HEIGHT * rowProgress;
-                    float targetCenter = currentY + animatedRowHeight * 0.5f;
-
-                    if (Float.isNaN(entry.renderOffsetY)) {
-                        entry.renderOffsetY = targetCenter - y;
-                    } else {
-                        entry.renderOffsetY = dampSnap(
-                                entry.renderOffsetY,
-                                targetCenter - y,
-                                delta,
-                                34f,
-                                0.015f
-                        );
-                    }
-
-                    float rowCenter = y + entry.renderOffsetY;
-
-                    renderRow(
-                            entry.name,
-                            entry.key.toUpperCase(),
-                            contentX,
-                            rowCenter,
-                            contentWidth,
-                            rowProgress
-                    );
-
-                    currentY += animatedRowHeight;
+                    float progress = easeInOutCubic(entry.animation);
+                    if (progress <= .001f) continue;
+                    float center = currentY + ROW_HEIGHT * .5f * progress;
+                    renderRow(entry.name, entry.key.toUpperCase(java.util.Locale.ROOT), x, center,
+                            widthAnimation, keyWidth, progress, opacity);
+                    currentY += ROW_HEIGHT * progress;
                 }
             }
         } finally {
@@ -283,146 +214,48 @@ public class HotKeys extends AbstractHudElement {
         }
     }
 
-    private void renderBackgroundImage(float x, float y, float width, float height, int alpha) {
-        if (width <= 0f || height <= 0f) {
-            return;
+    private float keyColumnWidth(boolean example) {
+        float w = 20f;
+        if (example) w = Math.max(w, Fonts.MEDIUM.getWidth(currentRandomKey, FONT_SIZE) + 10f);
+        for (BindEntry entry : entries) {
+            if (entry.visible || entry.animation > .001f)
+                w = Math.max(w, Fonts.MEDIUM.getWidth(entry.key.toUpperCase(java.util.Locale.ROOT), FONT_SIZE) + 10f);
         }
-        if (mind.beta.util.render.theme.BackgroundMode.isBlur()) {
-            HudPanelStyle.panel(x, y, width, height, RADIUS, alpha);
-            return;
-        }
-        if (ThemeColors.isLight()) {
-            Render2D.rect(x, y, width, height,
-                    (Math.max(0, Math.min(255, alpha)) << 24) | 0xF7F9FD, RADIUS);
-            return;
-        }
-
-        float panelAspect = width / height;
-        float uSpan = Math.min(1f, panelAspect / BACKGROUND_ASPECT);
-        float vSpan = Math.min(1f, BACKGROUND_ASPECT / panelAspect);
-        float u0 = (1f - uSpan) * 0.5f;
-        float v0 = (1f - vSpan) * 0.5f;
-        int tint = ThemeColors.textureTint(alpha);
-
-        Initialization.getInstance().getManager().getRenderCore().getTexturePipeline()
-                .drawBlurredTexture(
-                        BACKGROUND_IMAGE, x, y, width, height,
-                        u0, v0, u0 + uSpan, v0 + vSpan,
-                        new int[]{tint, tint, tint, tint},
-                        new float[]{RADIUS, RADIUS, RADIUS, RADIUS},
-                        BACKGROUND_BLUR
-                );
-
-        Render2D.rect(x, y, width, height,
-                ThemeColors.color(0, 64, 128, Math.round(42f * alpha / 255f)).getRGB(), RADIUS);
+        return Math.min(w, 55f);
     }
 
-    private void renderLeftMark(
-            float x,
-            float y,
-            float drawHeight,
-            float leftWidth
-    ) {
-        String icon = "b";
-        float iconSize = 8f;
-        float iconWidth = Fonts.HUD_ICON.getWidth(icon, iconSize);
-
-        Fonts.HUD_ICON.draw(
-                icon,
-                x + leftWidth * 0.5f - iconWidth * 0.5f,
-                y + drawHeight * 0.5f - iconSize * 0.5f + 0.5f,
-                iconSize,
-                accentTextColor()
-        );
-    }
-
-    private void renderRow(
-            String name,
-            String key,
-            float contentX,
-            float centerY,
-            float contentWidth,
-            float rowProgress
-    ) {
-        if (rowProgress <= 0.001f) {
-            return;
+    private void renderRow(String name, String key, float x, float cy, float width, float keyWidth, float progress, int alpha) {
+        int a = Math.round(alpha * progress);
+        if (a <= 0 || progress < .12f) return;
+        float size = FONT_SIZE;
+        float ty = cy - Fonts.MEDIUM.getHeight(size) * .5f + 3f * (1f - progress);
+        float tx = x + 8f;
+        float max = width - keyWidth - 16f;
+        int color = HudPanelStyle.text(a);
+        float kx = x + width - 8f - Fonts.MEDIUM.getWidth(key, size);
+        Fonts.MEDIUM.draw(key, kx, ty, size, HudPanelStyle.muted(a));
+        if (max > 0f) {
+            if (Fonts.MEDIUM.getWidth(name, size) > max) {
+                FontPipeline.beginTextFade(tx, tx + max, Math.min(8f, max), 0f, 1f);
+                try { Fonts.MEDIUM.draw(name, tx, ty, size, color); }
+                finally { FontPipeline.endTextFade(); }
+            } else Fonts.MEDIUM.draw(name, tx, ty, size, color);
         }
-
-        float cardScale = smoothStep(rowProgress);
-
-        float fontSize = FONT_SIZE * cardScale;
-        float baseNameWidth = Fonts.MEDIUM.getWidth(name, FONT_SIZE);
-        float baseKeyWidth = Fonts.MEDIUM.getWidth(key, FONT_SIZE);
-        float keyWidth = Fonts.MEDIUM.getWidth(key, fontSize);
-
-        float keyPadding = 4f * cardScale;
-        float keyBoxWidth = baseKeyWidth * cardScale + keyPadding * 2f;
-
-        float nameX = contentX + 6f;
-        float textY = centerY - fontSize * 0.5f + 0.35f;
-
-        float keyX = contentX + contentWidth - 5f - keyBoxWidth;
-
-        Fonts.MEDIUM.draw(
-                name,
-                nameX,
-                textY,
-                fontSize,
-                ThemeColors.color(228, 232, 238, 236).getRGB()
-        );
-
-        Fonts.MEDIUM.draw(
-                key,
-
-                keyX + keyBoxWidth * 0.5f - keyWidth * 0.5f,
-                textY,
-                fontSize,
-                accentTextColor()
-        );
     }
 
     private float calculateWidth(boolean example) {
         float target = MIN_OPEN_WIDTH;
-
-        if (example) {
-            float name = Fonts.MEDIUM.getWidth("Example Module", FONT_SIZE);
-            float key = Fonts.MEDIUM.getWidth(currentRandomKey.toUpperCase(), FONT_SIZE);
-            return Math.max(target, LEFT_WIDTH + 6f + name + 9f + key + 8f + 5f);
-        }
-
+        float keyWidth = keyColumnWidth(example);
+        if (example) target = Math.max(target, Fonts.MEDIUM.getWidth("Example Module", FONT_SIZE) + keyWidth + 17f);
         for (BindEntry entry : entries) {
-            if (!entry.visible && entry.animation < 0.005f) {
-                continue;
-            }
-
-            float name = Fonts.MEDIUM.getWidth(entry.name, FONT_SIZE);
-            float key = Fonts.MEDIUM.getWidth(entry.key.toUpperCase(), FONT_SIZE);
-
-            target = Math.max(
-                    target,
-                    LEFT_WIDTH + 6f + name + 9f + key + 8f + 5f
-            );
+            if (entry.visible || entry.animation > .001f)
+                target = Math.max(target, Fonts.MEDIUM.getWidth(entry.name, FONT_SIZE) + keyWidth + 17f);
         }
-
-        if (!hasTargetEntries() && !hasVisibleEntries()) {
-            target = CLOSED_WIDTH;
-        }
-
-        return target;
+        return Math.min(190f, target);
     }
 
     private float calculateHeight(boolean example) {
-        if (example) {
-            return BASE_HEIGHT;
-        }
-
-        float rows = getAnimatedRowsHeight();
-
-        if (rows <= ROW_HEIGHT) {
-            return BASE_HEIGHT;
-        }
-
-        return Math.max(BASE_HEIGHT, rows + VERTICAL_PADDING * 2f);
+        return BASE_HEIGHT + 4f + (example ? ROW_HEIGHT : getAnimatedRowsHeight());
     }
 
     private float getAnimatedRowsHeight() {
@@ -441,7 +274,7 @@ public class HotKeys extends AbstractHudElement {
                     entry.animation,
                     entry.visible ? 1f : 0f,
                     delta,
-                    entry.visible ? 9.5f : 11.5f
+                    entry.visible ? 4.5f : 5.5f
             );
 
             if (entry.animation < 0.0001f) {

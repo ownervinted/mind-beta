@@ -27,5 +27,6 @@ public final class ModuleBindings {
             }
         }
         target.setKey(key);
+        target.setType(1);
     }
 }

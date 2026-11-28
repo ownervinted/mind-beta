@@ -10,6 +10,10 @@ import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.BufferBuilderStorage;
+import net.minecraft.client.render.command.RenderDispatcher;
+import mind.beta.modules.impl.render.ShaderHands;
+import mind.beta.util.render.shader.ShaderHandsRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.fog.FogRenderer;
@@ -34,12 +38,38 @@ import mind.beta.events.impl.WorldRenderEvent;
 import mind.beta.modules.impl.player.NoEntityTrace;
 import mind.beta.modules.impl.render.Hud;
 import mind.beta.modules.impl.render.NoRender;
-import mind.beta.screens.clickgui.ClickGui;
 import mind.beta.util.render.Render3D;
 import mind.beta.util.render.camera.CameraObstructionFade;
 
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
+
+    @Shadow @Final
+    private RenderDispatcher entityRenderDispatcher;
+
+    @Shadow @Final
+    private BufferBuilderStorage buffers;
+
+    @Inject(method = "renderHand", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/item/HeldItemRenderer;renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"))
+    private void mindShaderHandsBegin(float tickDelta, boolean sleeping, Matrix4f matrix, CallbackInfo ci) {
+        if (ShaderHands.enabled()) {
+            ShaderHandsRenderer.getInstance().begin(tickDelta);
+        }
+    }
+
+    @Inject(method = "renderHand", at = @At("RETURN"))
+    private void mindShaderHandsEnd(float tickDelta, boolean sleeping, Matrix4f matrix, CallbackInfo ci) {
+        if (!ShaderHands.enabled()) return;
+        var renderer = ShaderHandsRenderer.getInstance();
+        if (renderer.isCapturing()) {
+
+            entityRenderDispatcher.render();
+            buffers.getEntityVertexConsumers().draw();
+            renderer.end();
+        } else {
+            renderer.resetHistory();
+        }
+    }
 
     @Shadow
     @Final
@@ -75,6 +105,8 @@ public abstract class GameRendererMixin {
 
     @Inject(method = "close", at = @At("RETURN"))
     private void onClose(CallbackInfo ci) {
+        mind.beta.screens.clickgui.ClickGuiAnimation.clearDetached();
+        ShaderHandsRenderer.getInstance().close();
         if (Initialization.getInstance() != null
                 && Initialization.getInstance().getManager() != null
                 && Initialization.getInstance().getManager().getRenderCore() != null) {
@@ -161,6 +193,13 @@ public abstract class GameRendererMixin {
         if (client.world == null
                 || client.player == null) {
             return;
+        }
+
+        mind.beta.modules.impl.render.Ambience ambience = mind.beta.modules.impl.render.Ambience.getInstance();
+        if (ambience != null) {
+            ambience.renderSky(projection);
+            ambience.renderFog(projection);
+            ambience.renderRain(projection);
         }
 
         MatrixStack worldSpaceStack =
@@ -262,6 +301,7 @@ public abstract class GameRendererMixin {
 
         EventManager.callEvent(event);
         Render3D.onWorldRender(event);
+        mind.beta.screens.clickgui.ClickGuiAnimation.renderWorld(client,camera,projection,view);
 
         modelViewStack.popMatrix();
     }
@@ -311,6 +351,11 @@ public abstract class GameRendererMixin {
         return original;
     }
 
+    @Inject(method="render",at=@At("HEAD"))
+    private void mindChatFrame(RenderTickCounter tickCounter,boolean tick,CallbackInfo ci) {
+        mind.beta.screens.hud.ChatStyle.beginFrame();
+    }
+
     @Inject(
             method = "render",
             at = @At(
@@ -326,6 +371,7 @@ public abstract class GameRendererMixin {
     ) {
         if (client.world == null
                 || client.player == null) {
+            mind.beta.screens.clickgui.ClickGuiAnimation.clearDetached();
             return;
         }
 
@@ -345,6 +391,7 @@ public abstract class GameRendererMixin {
             return;
         }
 
+        mind.beta.screens.hud.ChatStyle.renderOverlay();
         guiState.clear();
 
         int mouseX =
@@ -375,7 +422,8 @@ public abstract class GameRendererMixin {
         Hud hud = Hud.getInstance();
 
         if (hud != null
-                && hud.isState()) {
+                && hud.isState()
+                && !client.options.hudHidden) {
             boolean isChatScreen =
                     client.currentScreen
                             instanceof ChatScreen;
@@ -389,13 +437,10 @@ public abstract class GameRendererMixin {
             );
         }
 
-        if (client.currentScreen
-                instanceof ClickGui clickGui) {
-            clickGui.renderOverlay(
-                    context,
-                    tickCounter
-            );
+        if (client.currentScreen instanceof mind.beta.screens.clickgui.LightClickGui lightGui) {
+            lightGui.renderOverlay(context, tickCounter);
         }
+
 
         guiRenderer.render(
                 fogRenderer.getFogBuffer(
@@ -412,7 +457,7 @@ public abstract class GameRendererMixin {
             return true;
         }
 
-        if (screen instanceof ClickGui) {
+        if (screen instanceof mind.beta.screens.clickgui.LightClickGui) {
             return true;
         }
 

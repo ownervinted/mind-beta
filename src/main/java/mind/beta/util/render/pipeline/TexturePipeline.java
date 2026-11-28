@@ -139,10 +139,21 @@ public class TexturePipeline {
                 colors, radii, Math.max(0f, blurRadius), 0f, THEMED_BLURRED_PIPELINE);
     }
 
+    public void drawNearestTexture(Identifier textureId, float x, float y, float width, float height,
+                                   float u0, float v0, float u1, float v1, int[] colors, float[] radii, float smoothness) {
+        drawTexture(textureId, x, y, width, height, u0, v0, u1, v1, colors, radii, smoothness, 0f, PIPELINE, FilterMode.NEAREST);
+    }
+
+    private void drawTexture(Identifier textureId, float x, float y, float width, float height,
+                             float u0, float v0, float u1, float v1,
+                             int[] colors, float[] radii, float smoothness, float rotation, RenderPipeline pipeline) {
+        drawTexture(textureId, x, y, width, height, u0, v0, u1, v1, colors, radii, smoothness, rotation, pipeline, FilterMode.LINEAR);
+    }
+
     private void drawTexture(Identifier textureId, float x, float y, float width, float height,
                              float u0, float v0, float u1, float v1,
                              int[] colors, float[] radii, float smoothness, float rotation,
-                             RenderPipeline pipeline) {
+                             RenderPipeline pipeline, FilterMode filter) {
 
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.getFramebuffer() == null) {
@@ -172,7 +183,7 @@ public class TexturePipeline {
         prepareUniformData(x, y, width, height, u0, v0, u1, v1,
                 fixedScreenWidth, fixedScreenHeight, FIXED_GUI_SCALE,
                 colors, radii, smoothness, rotation);
-        uploadAndDraw(client, 0, pipeline, gpuTexture);
+        uploadAndDraw(client, 0, pipeline, gpuTexture, filter);
     }
 
     public void drawFramebufferTexture(int textureId, float x, float y, float width, float height,
@@ -280,6 +291,10 @@ public class TexturePipeline {
 
     private void uploadAndDraw(MinecraftClient client, int textureGlId,
                                RenderPipeline pipeline, GpuTexture gpuTexture) {
+        uploadAndDraw(client, textureGlId, pipeline, gpuTexture, FilterMode.LINEAR);
+    }
+
+    private void uploadAndDraw(MinecraftClient client, int textureGlId, RenderPipeline pipeline, GpuTexture gpuTexture, FilterMode filter) {
         int size = dataBuffer.remaining();
         if (uniformBuffer == null || uniformBuffer.size() < size) {
             if (uniformBuffer != null) {
@@ -310,15 +325,15 @@ public class TexturePipeline {
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "minecraft:texture_pass",
-                client.getFramebuffer().getColorAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.color(client),
                 OptionalInt.empty(),
-                client.getFramebuffer().getDepthAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.depth(client),
                 OptionalDouble.empty())) {
 
             renderPass.setPipeline(pipeline);
             if (textureView != null) {
                 renderPass.bindTexture("Sampler0", textureView,
-                        RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+                        RenderSystem.getSamplerCache().get(filter));
             }
             renderPass.setVertexBuffer(0, dummyVertexBuffer);
 

@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.combat;
 
@@ -295,14 +295,7 @@ public class MaceHelper extends ModuleStructure {
 
         lines.add(
                 new IndicatorLine(
-                        "RES  "
-                                + resolver
-                                .getSetting()
-                                .getSelected()
-                                + "  |  "
-                                + resolver
-                                .getPredictionSetting()
-                                .getSelected(),
+                        "RES  Vanilla  |  Relative",
                         COLOR_TEXT
                 )
         );

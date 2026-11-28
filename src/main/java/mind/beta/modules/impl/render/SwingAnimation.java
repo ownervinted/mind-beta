@@ -1,10 +1,11 @@
 
-/**
- * Copyright (c) Mind beta
- */
+
+
+
 package mind.beta.modules.impl.render;
 
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
@@ -19,7 +20,6 @@ import mind.beta.modules.module.setting.implement.BooleanSetting;
 import mind.beta.modules.module.setting.implement.SliderSettings;
 
 public class SwingAnimation extends ModuleStructure {
-
     private final SliderSettings hitStrengthSetting =
             new SliderSettings("Swing Strength", "Swing animation intensity")
                     .range(0.5F, 3.0F)
@@ -80,8 +80,6 @@ public class SwingAnimation extends ModuleStructure {
         int side = mc.player.getMainArm() == Arm.RIGHT ? 1 : -1;
 
         if (onlySwing.isValue() && mc.player.handSwingTicks == 0) {
-            matrix.translate(side * 0.56F, -0.52F, -0.72F);
-            e.cancel();
             return;
         }
 
@@ -93,37 +91,30 @@ public class SwingAnimation extends ModuleStructure {
                 progress * progress * (float) Math.PI
         );
 
+        float swingLinear = MathHelper.sin(progress * (float) Math.PI);
+        matrix.translate(
+                side * -0.4F * swing * strength,
+                MathHelper.sin(MathHelper.sqrt(progress) * (float) Math.PI * 2.0F) * 0.2F * strength,
+                -0.2F * swingLinear * strength
+        );
+
         matrix.translate(
                 side * 0.56F,
-                -0.52F,
+                -0.52F - e.getEquipProgress() * 0.6F,
                 -0.72F
         );
 
-        matrix.multiply(
-                RotationAxis.POSITIVE_Y.rotationDegrees(45.0F * side)
-        );
+        matrix.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(45.0F * side));
+        matrix.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(swingSquared * -20.0F * side * strength));
+        matrix.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(swing * -20.0F * side * strength));
+        matrix.multiply(RotationAxis.POSITIVE_X.rotationDegrees(swing * -80.0F * strength));
 
-        matrix.multiply(
-                RotationAxis.POSITIVE_Y.rotationDegrees(
-                        swingSquared * -20.0F * side * strength
-                )
-        );
-
-        matrix.multiply(
-                RotationAxis.POSITIVE_Z.rotationDegrees(
-                        swing * -20.0F * side * strength
-                )
-        );
-
-        matrix.multiply(
-                RotationAxis.POSITIVE_X.rotationDegrees(
-                        swing * -80.0F * strength
-                )
-        );
-
-        matrix.multiply(
-                RotationAxis.POSITIVE_Y.rotationDegrees(-45.0F * side)
-        );
+        if (mc.player.getMainHandStack().isIn(ItemTags.SWORDS)) {
+            matrix.translate(side * -0.5F, 0.2F, 0.0F);
+            matrix.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(30.0F * side));
+            matrix.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-80.0F));
+            matrix.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(60.0F * side));
+        }
 
         e.cancel();
     }

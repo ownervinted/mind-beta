@@ -1,28 +1,27 @@
 package mind.beta.screens.hud;
 
-import mind.beta.util.render.theme.ThemeColors;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.item.ItemStack;
 import mind.beta.client.draggables.AbstractHudElement;
 import mind.beta.util.animations.Direction;
 import mind.beta.util.render.Render2D;
 import mind.beta.util.render.font.Fonts;
+import mind.beta.util.render.svg.SvgIcons;
 import mind.beta.util.render.item.ItemRender;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
 public class Inventory extends AbstractHudElement {
 
-    private static final int SLOT_SIZE = 12;
+    private static final int SLOT_SIZE = 13;
     private static final int SLOTS_PER_ROW = 9;
     private static final int INVENTORY_ROWS = 3;
-    private static final float ITEM_SCALE = 0.5f;
-    private static final float RADIUS = 9.5f;
+    private static final float ITEM_SCALE = 0.625f;
+    private static final float RADIUS = 7f;
     private static final float HEADER_HEIGHT = 20f;
-    private static final float PADDING = 6f;
-    private static final float SLOT_GAP = 1f;
+    private static final float PADDING = 7f;
+    private static final float SLOT_GAP = 2f;
 
     private int filledSlots = 0;
 
@@ -71,37 +70,37 @@ public class Inventory extends AbstractHudElement {
         float slotsWidth = SLOTS_PER_ROW * SLOT_SIZE + (SLOTS_PER_ROW - 1) * SLOT_GAP;
         float slotsHeight = INVENTORY_ROWS * SLOT_SIZE + (INVENTORY_ROWS - 1) * SLOT_GAP;
         float width = slotsWidth + PADDING * 2f;
-        float height = HEADER_HEIGHT + slotsHeight + PADDING + 2f;
+        float height = HEADER_HEIGHT + slotsHeight + PADDING + 1f;
 
         setWidth((int) Math.ceil(width));
         setHeight((int) Math.ceil(height));
 
         int panelAlpha = Math.max(0, Math.min(255, alpha));
 
-        HudPanelStyle.panel(x, y, width, height, RADIUS, panelAlpha);
-        HudPanelStyle.headerDivider(x, y, width, panelAlpha);
+        HudPanelStyle.island(x, y, width, height, RADIUS, panelAlpha);
+        SvgIcons.draw("hud-inventory", x + 7f, y + 5.5f, 9f, HudPanelStyle.text(panelAlpha));
 
         Fonts.MEDIUM.draw(
                 "Inventory",
-                x + 8f,
-                y + 6.5f,
-                6f,
+                x + 21f,
+                y + (HEADER_HEIGHT - Fonts.MEDIUM.getHeight(9f)) * .5f,
+                9f,
                 HudPanelStyle.text(panelAlpha)
         );
 
         String count = String.valueOf(filledSlots);
-        float countWidth = Fonts.MEDIUM.getWidth(count, 6f);
+        float countWidth = Fonts.MEDIUM.getWidth(count, 7f);
 
         Fonts.MEDIUM.draw(
                 count,
                 x + width - countWidth - 8f,
-                y + 6.5f,
-                6f,
-                HudPanelStyle.accent(panelAlpha)
+                y + (HEADER_HEIGHT - Fonts.MEDIUM.getHeight(7f)) * .5f,
+                7f,
+                HudPanelStyle.muted(panelAlpha)
         );
 
         float slotsStartX = x + PADDING;
-        float slotsStartY = y + HEADER_HEIGHT + 3f;
+        float slotsStartY = y + HEADER_HEIGHT + 1f;
 
         List<CountLabel> countLabels = new ArrayList<>();
 
@@ -119,7 +118,7 @@ public class Inventory extends AbstractHudElement {
                         slotY,
                         SLOT_SIZE,
                         SLOT_SIZE,
-                        ThemeColors.color(7, 24, 41, Math.round(82f * alphaFactor)).getRGB(),
+                        HudPanelStyle.field(Math.round(65f * alphaFactor)),
                         3f
                 );
 
@@ -142,7 +141,7 @@ public class Inventory extends AbstractHudElement {
         }
 
         int textAlpha = Math.max(0, Math.min(255, Math.round(230f * alphaFactor)));
-        int textColor = ThemeColors.color(228, 232, 238, textAlpha).getRGB();
+        int textColor = HudPanelStyle.color(228, 232, 238, textAlpha).getRGB();
 
         for (CountLabel label : countLabels) {
             String countText = String.valueOf(label.count);

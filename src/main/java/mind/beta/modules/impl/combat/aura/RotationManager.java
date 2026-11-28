@@ -1,4 +1,4 @@
-/* Copyright Mind */
+
 
 package mind.beta.modules.impl.combat.aura;
 
@@ -20,10 +20,12 @@ import mind.beta.events.impl.PacketEvent;
 import mind.beta.events.impl.PlayerVelocityStrafeEvent;
 import mind.beta.events.impl.RotationUpdateEvent;
 import mind.beta.events.impl.TickEvent;
+import mind.beta.modules.impl.combat.aura.rotations.SmartRotation;
 import mind.beta.modules.impl.movement.Scaffold;
 import mind.beta.modules.module.ModuleStructure;
 import mind.beta.util.math.TaskPriority;
 import mind.beta.util.math.TaskProcessor;
+import mind.beta.util.math.MathUtils;
 
 @Getter
 @FieldDefaults(level = AccessLevel.PRIVATE)
@@ -50,6 +52,7 @@ public class RotationManager implements IMinecraft {
     float turnSpeed;
     RotationConfig rotationConfig = new RotationConfig();
     RotationConfig returnRotationConfig = new RotationConfig();
+    SmartRotation smartReturn;
     ModuleStructure rotationOverrideOwner;
     Rotation overrideRotation;
     boolean rotationOverrideMoveCorrection;
@@ -187,7 +190,8 @@ public class RotationManager implements IMinecraft {
             return true;
         }
 
-        return computeRotationDifference(currentRotation, RotationUtils.cameraAngle()) < 1.0;
+        return computeRotationDifference(currentRotation, RotationUtils.cameraAngle()) < 1.0
+                && (smartReturn == null || smartReturn.isReturnSettled());
     }
 
     public void rotateTo(
@@ -273,6 +277,7 @@ public class RotationManager implements IMinecraft {
 
         trackedEntity = nextEntity;
         returning = false;
+        smartReturn = null;
         rotationOwner = provider;
 
         if (plan.getRotationConfig() != null) {
@@ -326,6 +331,9 @@ public class RotationManager implements IMinecraft {
                 : limitRotationStep(current, desired, rotationState, activeConfig);
 
         setRotation(limited.adjustSensitivity());
+        if (activePlan.getAngleSmooth() instanceof SmartRotation smart) {
+            smart.recordTrajectory(currentRotation);
+        }
 
         lastRotationPlan = activePlan;
         rotationPlanTaskProcessor.tick(1);
@@ -408,13 +416,15 @@ public class RotationManager implements IMinecraft {
         Rotation delta = RotationUtils.calculateDelta(current, camera);
         float distance = (float) Math.hypot(delta.getYaw(), delta.getPitch());
 
-        if (distance <= 0.35f) {
+        double tolerance = smartReturn == null ? .35 : Math.max(.35, MathUtils.computeGcd() / Math.sqrt(2) + .04);
+        if (distance <= tolerance && (smartReturn == null || smartReturn.isReturnSettled())) {
             handoffContinuousYawToVanilla(current);
             setRotation(null);
             lastRotationPlan = null;
             trackedEntity = null;
             rotationOwner = null;
             returning = false;
+            smartReturn = null;
             rotationState = RotationState.IDLE;
             turnSpeed = 0.0f;
             return;
@@ -422,7 +432,7 @@ public class RotationManager implements IMinecraft {
 
         rotationState = RotationState.RETURNING;
 
-        Rotation next = limitRotationStep(
+        Rotation next = smartReturn != null ? smartReturn.returnToCamera(current, camera) : limitRotationStep(
                 current,
                 camera,
                 RotationState.RETURNING,
@@ -430,6 +440,9 @@ public class RotationManager implements IMinecraft {
         );
 
         setRotation(next.adjustSensitivity());
+        if (smartReturn != null) {
+            smartReturn.recordTrajectory(currentRotation);
+        }
     }
 
 
@@ -510,6 +523,7 @@ public class RotationManager implements IMinecraft {
         lastRotationPlan = null;
         trackedEntity = null;
         returning = false;
+        smartReturn = null;
         rotationState = RotationState.IDLE;
         turnSpeed = 0.0f;
         rotationPlanTaskProcessor.tickCounter = 0;
@@ -542,6 +556,7 @@ public class RotationManager implements IMinecraft {
         trackedEntity = null;
         rotationOwner = null;
         returning = false;
+        smartReturn = null;
         rotationState = RotationState.IDLE;
         turnSpeed = 0.0f;
         rotationPlanTaskProcessor.tickCounter = 0;
@@ -584,6 +599,7 @@ public class RotationManager implements IMinecraft {
         previousRotation = mc.player != null ? RotationUtils.cameraAngle() : null;
         fakeRotation = null;
         returning = false;
+        smartReturn = null;
         rotationState = RotationState.IDLE;
         turnSpeed = 0.0f;
         rotationPlanTaskProcessor.tickCounter = 0;
@@ -599,6 +615,9 @@ public class RotationManager implements IMinecraft {
         }
 
         RotationPlan returnPlan = getCurrentRotationPlan();
+        if (!returning || returnPlan != null) {
+            smartReturn = returnPlan != null && returnPlan.getAngleSmooth() instanceof SmartRotation smart ? smart : null;
+        }
         RotationConfig sourceProfile = returnPlan != null && returnPlan.getRotationConfig() != null
                 ? returnPlan.getRotationConfig()
                 : rotationConfig;
@@ -614,6 +633,7 @@ public class RotationManager implements IMinecraft {
         }
 
         if (mc.player == null || currentRotation == null) {
+            smartReturn = null;
             rotationOwner = null;
             returning = false;
             rotationState = RotationState.IDLE;
@@ -652,6 +672,7 @@ public class RotationManager implements IMinecraft {
         trackedEntity = null;
         rotationOwner = null;
         returning = false;
+        smartReturn = null;
         rotationState = RotationState.IDLE;
         turnSpeed = 0.0f;
         rotationPlanTaskProcessor.tickCounter = 0;
@@ -673,6 +694,7 @@ public class RotationManager implements IMinecraft {
         rotationState = RotationState.IDLE;
         turnSpeed = 0.0f;
         returnRotationConfig = new RotationConfig();
+        smartReturn = null;
         rotationPlanTaskProcessor.tickCounter = 0;
     }
 

@@ -6,6 +6,9 @@ in float outlineWidth;
 in vec4 outColor;
 in float pxRange;
 in vec2 atlasSize;
+in float screenX;
+flat in vec4 textFade;
+flat in vec2 fadeStrength;
 
 out vec4 fragColor;
 
@@ -38,6 +41,12 @@ void main() {
         fragColor = fill + outline * (1.0 - fill.a);
     } else {
         fragColor = vec4(charColor.rgb, charColor.a * opacity);
+    }
+
+    if (textFade.z > 0.0) {
+        float left = smoothstep(textFade.x, textFade.x + textFade.z, screenX);
+        float right = 1.0 - smoothstep(textFade.y - textFade.z, textFade.y, screenX);
+        fragColor.a *= mix(1.0, left, fadeStrength.x) * mix(1.0, right, fadeStrength.y);
     }
 
     if (fragColor.a < 0.004) {

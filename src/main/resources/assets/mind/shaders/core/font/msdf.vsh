@@ -4,7 +4,11 @@ layout(std140) uniform FontData {
     vec4 screenData;
     vec4 outlineColor;
     vec4 atlasData;
-    ivec4 charCount;
+    int charCount;
+    float fadeLeftStrength;
+    float fadeRightStrength;
+    int padding;
+    vec4 fadeData;
     vec4 chars[1024];
 };
 
@@ -14,6 +18,9 @@ out float outlineWidth;
 out vec4 outColor;
 out float pxRange;
 out vec2 atlasSize;
+out float screenX;
+flat out vec4 textFade;
+flat out vec2 fadeStrength;
 
 vec2 rotate(vec2 point, vec2 pivot, float angle) {
     float s = sin(angle);
@@ -60,6 +67,9 @@ void main() {
     mix(uvCoords.y, uvCoords.w, pos.y)
     );
 
+    screenX = screenPos.x;
+    textFade = fadeData;
+    fadeStrength = vec2(fadeLeftStrength, fadeRightStrength);
     charColor = color;
     outlineWidth = screenData.w;
     outColor = outlineColor;

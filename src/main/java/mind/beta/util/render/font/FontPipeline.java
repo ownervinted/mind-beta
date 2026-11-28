@@ -71,7 +71,20 @@ public class FontPipeline {
     }
 
     private static final int MAX_CHARS = 256;
-    private static final int BUFFER_SIZE = 64 + MAX_CHARS * 64;
+    private static final int BUFFER_SIZE = 80 + MAX_CHARS * 64;
+    private static float fadeLeft, fadeRight, fadeEdge, fadeLeftStrength, fadeRightStrength;
+
+    public static void beginTextFade(float left, float right, float edge, float leftStrength, float rightStrength) {
+        fadeLeft = GuiTransform.isActive() ? GuiTransform.transformX(left) : left;
+        fadeRight = GuiTransform.isActive() ? GuiTransform.transformX(right) : right;
+        fadeEdge = GuiTransform.isActive() ? GuiTransform.transformWidth(edge) : edge;
+        fadeLeftStrength = leftStrength;
+        fadeRightStrength = rightStrength;
+    }
+
+    public static void endTextFade() {
+        fadeEdge = fadeLeftStrength = fadeRightStrength = 0;
+    }
 
     private GpuBuffer uniformBuffer;
     private GpuBuffer dummyVertexBuffer;
@@ -429,9 +442,9 @@ public class FontPipeline {
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "mind:font_pass",
-                client.getFramebuffer().getColorAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.color(client),
                 OptionalInt.empty(),
-                client.getFramebuffer().getDepthAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.depth(client),
                 OptionalDouble.empty())) {
 
             renderPass.setPipeline(PIPELINE);
@@ -480,9 +493,14 @@ public class FontPipeline {
         dataBuffer.putFloat(atlas.getFontSize());
 
         dataBuffer.putInt(charBatch.size());
+        dataBuffer.putFloat(fadeLeftStrength);
+        dataBuffer.putFloat(fadeRightStrength);
         dataBuffer.putInt(0);
-        dataBuffer.putInt(0);
-        dataBuffer.putInt(0);
+
+        dataBuffer.putFloat(fadeLeft);
+        dataBuffer.putFloat(fadeRight);
+        dataBuffer.putFloat(fadeEdge);
+        dataBuffer.putFloat(0);
 
         for (CharData cd : charBatch) {
             dataBuffer.putFloat(cd.x);

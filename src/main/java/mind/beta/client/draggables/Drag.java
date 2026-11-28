@@ -43,7 +43,6 @@ public class Drag {
         double mouseY = click.y();
         HudElement element = hudManager.getElementAt(mouseX, mouseY);
         if (element instanceof AbstractHudElement abstractElement && abstractElement.isDraggable()) {
-            abstractElement.triggerClickBounce();
             draggingElement = element;
             startX = (int) mouseX - element.getX();
             startY = (int) mouseY - element.getY();

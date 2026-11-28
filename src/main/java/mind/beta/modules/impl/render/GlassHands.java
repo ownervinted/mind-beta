@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.render;
 
@@ -92,7 +92,7 @@ public class GlassHands extends ModuleStructure {
 
     @EventHandler
     public void onGlassHandsRender(GlassHandsRenderEvent event) {
-        if (!isState()) return;
+        if (!isState() || ShaderHands.enabled()) return;
 
         GlassHandsRenderer renderer = GlassHandsRenderer.getInstance();
         if (renderer == null) return;

@@ -1,24 +1,23 @@
-/*
- * Copyright (c) Mind beta
- */
-
 package mind.beta.modules.impl.combat;
 
-import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
+import mind.beta.modules.impl.render.Hud;
 import org.lwjgl.glfw.GLFW;
 import mind.beta.Initialization;
+import mind.beta.mixin.ClientPlayerInteractionManagerAccessor;
 import mind.beta.events.api.EventHandler;
 import mind.beta.events.impl.KeyEvent;
 import mind.beta.events.impl.TickEvent;
+import mind.beta.events.impl.DrawEvent;
 import mind.beta.events.impl.GameLeftEvent;
+import mind.beta.screens.hud.SpearIndicator;
 import mind.beta.modules.impl.combat.aura.RotationManager;
 import mind.beta.modules.module.ModuleStructure;
 import mind.beta.modules.module.category.ModuleCategory;
 import mind.beta.modules.module.setting.implement.BindSetting;
-import mind.beta.screens.clickgui.impl.settingsrender.BindComponent;
+import mind.beta.util.modules.BindKeys;
 import mind.beta.util.Instance;
 import net.minecraft.util.Hand;
 import mind.beta.util.string.chat.ChatMessage;
@@ -29,14 +28,12 @@ public class AutoSpear extends ModuleStructure {
             "Select a Lunge spear from the hotbar, jab, and restore the previous item"
     );
 
-    private static final long ACTIVATION_COOLDOWN_NS = 350_000_000L;
-    private long nextActivationAt;
-    private boolean active;
+    private final SpearIndicator spearIndicator = new SpearIndicator();
     private boolean requested;
-    private ClientPlayerEntity sequencePlayer;
-    private int previousSlot = -1;
+    private boolean active;
     private int spearSlot = -1;
-    private int jabAge;
+    private int previousSlot = -1;
+    private int readyAge = Integer.MIN_VALUE;
 
     public AutoSpear() {
         super("AutoSpear", "Lunge with a spear using a dedicated key", ModuleCategory.COMBAT);
@@ -53,22 +50,21 @@ public class AutoSpear extends ModuleStructure {
 
     @Override
     public void activate() {
-        active = false;
         requested = false;
+        finishSequence();
     }
 
     @Override
     public void deactivate() {
-        finish(true);
+        requested = false;
+        finishSequence();
     }
 
     @EventHandler
     private void onKey(KeyEvent event) {
-        if (!isState() || event.action() != GLFW.GLFW_PRESS
-                || mc.currentScreen != null || !matchesBind(event) || active || requested || System.nanoTime() < nextActivationAt) {
-            return;
+        if (isState() && !active && !requested && event.action() == GLFW.GLFW_PRESS && matchesBind(event) && ready()) {
+            requested = true;
         }
-        requested = true;
     }
 
     private boolean matchesBind(KeyEvent event) {
@@ -77,7 +73,7 @@ public class AutoSpear extends ModuleStructure {
             return false;
         }
         if (lungeKey.getType() == 2) {
-            return key == BindComponent.MIDDLE_MOUSE_BIND
+            return key == BindKeys.MIDDLE_MOUSE_BIND
                     && event.type() == InputUtil.Type.MOUSE
                     && event.key() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
         }
@@ -88,19 +84,51 @@ public class AutoSpear extends ModuleStructure {
                 && event.type() == InputUtil.Type.KEYSYM && event.key() == key;
     }
 
-    private void start() {
+    private boolean available() {
         if (mc.player == null || mc.world == null || mc.interactionManager == null
-                || !canLunge(true)) {
-            return;
+                || mc.currentScreen != null || !canLunge(false)) {
+            return false;
         }
         MaceHelper helper = MaceHelper.getInstance();
-        if (helper != null && helper.isThrowSequenceActive()) {
-            ChatMessage.brandmessage("AutoSpear: wait for MaceHelper to finish.");
+        return helper == null || !helper.isThrowSequenceActive();
+    }
+
+    private boolean ready() {
+        return available() && findSpear() >= 0
+                && mc.player.getAttackCooldownProgress(0.0F) >= 1.0F;
+    }
+
+    private void selectSlot(int slot) {
+        mc.player.getInventory().setSelectedSlot(slot);
+        ((ClientPlayerInteractionManagerAccessor) mc.interactionManager).mind$syncSelectedSlot();
+    }
+
+    @EventHandler
+    private void onTick(TickEvent event) {
+        if (active) {
+            if (!isState() || mc.player == null || mc.world == null || mc.interactionManager == null) {
+                finishSequence();
+                return;
+            }
+            if (mc.player.getInventory().getSelectedSlot() != spearSlot) {
+                clearSequence();
+                return;
+            }
+            if (mc.player.age >= readyAge) finishSequence();
             return;
         }
-        int spearSlot = findSpear();
+        if (!requested) return;
+        requested = false;
+        if (!isState() || !ready()) return;
+        spearSlot = findSpear();
+        previousSlot = mc.player.getInventory().getSelectedSlot();
         if (spearSlot < 0) {
-            ChatMessage.brandmessage("AutoSpear: no spear with Lunge in the hotbar.");
+            clearSequence();
+            return;
+        }
+        var weapon = mc.player.getInventory().getStack(spearSlot).get(DataComponentTypes.PIERCING_WEAPON);
+        if (weapon == null) {
+            clearSequence();
             return;
         }
         Aura aura = Aura.getInstance();
@@ -109,68 +137,48 @@ public class AutoSpear extends ModuleStructure {
                     .getAttackHandler().resetPendingStateForItemUse();
             RotationManager.INSTANCE.releaseControl(aura);
         }
-        sequencePlayer = mc.player;
-        previousSlot = mc.player.getInventory().getSelectedSlot();
-        this.spearSlot = spearSlot;
-        nextActivationAt = System.nanoTime() + ACTIVATION_COOLDOWN_NS;
         active = true;
         try {
-            mc.player.getInventory().setSelectedSlot(spearSlot);
-            var weapon = mc.player.getMainHandStack().get(DataComponentTypes.PIERCING_WEAPON);
-            if (weapon == null) {
-                finish(true);
-                return;
-            }
+            selectSlot(spearSlot);
             mc.interactionManager.attackWithPiercingWeapon(weapon);
             mc.player.swingHand(Hand.MAIN_HAND);
-            jabAge = mc.player.age;
+            readyAge = mc.player.age + 1;
         } catch (RuntimeException exception) {
-            finish(true);
+            finishSequence();
             throw exception;
         }
     }
 
     @EventHandler
-    private void onTick(TickEvent event) {
-        if (requested) {
-            requested = false;
-            if (isState() && mc.currentScreen == null && System.nanoTime() >= nextActivationAt) {
-                start();
-            }
-            return;
-        }
-        if (!active) {
-            return;
-        }
-        if (mc.player == null || mc.player != sequencePlayer || mc.world == null) {
-            finish(false);
-            return;
-        }
-        if (mc.player.getInventory().getSelectedSlot() != spearSlot) {
-            finish(false);
-            return;
-        }
-        if (mc.player.age > jabAge || mc.currentScreen != null || !mc.player.isAlive()) {
-            finish(true);
-        }
+    private void onDraw(DrawEvent event) {
+        Hud hud = Hud.getInstance();
+        if (hud == null || !hud.isState() || !hud.interfaceSettings.isSelected("SpearIndicator")) return;
+        if (!isState() || mc.player == null || mc.world == null
+                || mc.currentScreen != null || mc.options.hudHidden || findSpear() < 0) return;
+        spearIndicator.render(mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight(),
+                mc.player.getAttackCooldownProgress(0.0F), available());
     }
 
     @EventHandler
     private void onGameLeft(GameLeftEvent event) {
-        finish(false);
+        requested = false;
+        clearSequence();
     }
 
-    private void finish(boolean restore) {
-        if (restore && mc.player != null && mc.player == sequencePlayer
+    private void finishSequence() {
+        if (active && mc.player != null && mc.interactionManager != null
                 && previousSlot >= 0 && previousSlot < 9
-                && mc.player.getInventory().getSelectedSlot() == spearSlot) {
-            mc.player.getInventory().setSelectedSlot(previousSlot);
+                && mc.player.getInventory().getSelectedSlot() == spearSlot
+                && previousSlot != spearSlot) {
+            selectSlot(previousSlot);
         }
+        clearSequence();
+    }
+
+    private void clearSequence() {
         active = false;
-        requested = false;
-        sequencePlayer = null;
-        previousSlot = -1;
-        spearSlot = -1;
+        spearSlot = previousSlot = -1;
+        readyAge = Integer.MIN_VALUE;
     }
 
     private boolean canLunge(boolean report) {

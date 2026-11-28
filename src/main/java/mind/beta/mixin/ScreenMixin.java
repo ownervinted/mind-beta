@@ -9,14 +9,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import mind.beta.command.CommandManager;
-import mind.beta.screens.clickgui.ClickGui;
 
 @Mixin(Screen.class)
 public class ScreenMixin {
 
     @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
     private void disableBackgroundBlurAndDimming(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if ((Object) this instanceof ClickGui) {
+        if ((Object) this instanceof mind.beta.screens.clickgui.LightClickGui) {
             ci.cancel();
         }
     }

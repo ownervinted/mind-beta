@@ -28,12 +28,12 @@ import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
-/**
- * Reusable screen-space refraction. All coordinates are Minecraft scaled-screen pixels.
- * Render-thread usage: captureScene() after the world is drawn, then draw(...) for each mask.
- * Never sample and write the same framebuffer attachment: all passes sample a separate copy.
- * Does not do world projection, occlusion, or a 3D silhouette; callers supply screen bounds.
- */
+
+
+
+
+
+
 public final class ScreenRefraction {
     public enum Shape { ELLIPSE, ROUNDED_RECT }
 
@@ -69,32 +69,32 @@ public final class ScreenRefraction {
 
     private ScreenRefraction() { }
 
-    /** Take exactly one snapshot after world rendering and before refraction passes. */
+
     public static void captureScene() {
         INSTANCE.capture();
     }
 
-    /**
-     * Draws animated heat haze within a screen-space ellipse.
-     * strength is displacement in physical framebuffer pixels (typically 1.5-5).
-     * speed is animation multiplier (typically 0.5-2).
-     * opacity is 0..1; for a natural heat shimmer use 0.9-1.
-     */
+
+
+
+
+
+
     public static void drawHeat(float x, float y, float width, float height,
                                 float strength, float speed, float opacity) {
         draw(x, y, width, height, Shape.ELLIPSE, 0f, strength, speed, opacity, 0f);
     }
 
-    /**
-     * General purpose mask: radius in scaled-screen pixels is used for ROUNDED_RECT.
-     * chroma is an optional chromatic offset in framebuffer pixels; 0 disables it.
-     */
+
+
+
+
     public static void draw(float x, float y, float width, float height, Shape shape,
                             float radius, float strength, float speed, float opacity, float chroma) {
         INSTANCE.render(x, y, width, height, shape, radius, strength, speed, opacity, chroma);
     }
 
-    /** Call on shutdown/resource cleanup. */
+
     public static void dispose() {
         INSTANCE.close();
     }

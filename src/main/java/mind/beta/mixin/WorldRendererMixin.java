@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import mind.beta.IMinecraft;
+import mind.beta.modules.impl.render.Ambience;
 import mind.beta.modules.impl.render.NoRender;
 
 @Mixin(WorldRenderer.class)
@@ -38,6 +39,14 @@ public class WorldRendererMixin implements IMinecraft {
         if (noRender.modeSetting.isSelected("Bad Effects")
                 && noRender.modeSetting.isSelected("Darkness")) {
             cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "render", at = @At("TAIL"))
+    private void onRenderWetWorld(CallbackInfo ci) {
+        Ambience ambience = Ambience.getInstance();
+        if (ambience != null && ambience.isState()) {
+            ambience.renderWetWorld();
         }
     }
 }

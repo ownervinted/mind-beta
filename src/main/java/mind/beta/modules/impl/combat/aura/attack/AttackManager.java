@@ -1,4 +1,4 @@
-/* Copyright Mind */
+
 
 package mind.beta.modules.impl.combat.aura.attack;
 
@@ -23,6 +23,7 @@ import net.minecraft.util.PlayerInput;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import mind.beta.IMinecraft;
 import mind.beta.events.api.types.EventType;
@@ -32,7 +33,10 @@ import mind.beta.modules.impl.combat.Aura;
 import mind.beta.modules.impl.combat.AutoSpear;
 import mind.beta.modules.impl.combat.TriggerBot;
 import mind.beta.modules.impl.combat.aura.RotationManager;
+import mind.beta.modules.impl.combat.aura.Rotation;
+import mind.beta.modules.impl.combat.aura.RotationUtils;
 import mind.beta.modules.impl.combat.aura.mace.MaceAttackController;
+import mind.beta.modules.impl.combat.aura.mace.AdaptiveDamageUtil;
 import mind.beta.modules.impl.combat.aura.target.RaycastHelper;
 import mind.beta.modules.impl.movement.ElytraTarget;
 import mind.beta.util.player.PlayerSimulation;
@@ -45,6 +49,11 @@ import java.util.concurrent.ThreadLocalRandom;
 @Getter
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class AttackManager implements IMinecraft {
+    private final SmartMissController smartMissController = new SmartMissController();
+    private LivingEntity pendingSmartMissTarget;
+    private Rotation pendingSmartMissRotation;
+    private int pendingSmartMissAge = Integer.MIN_VALUE;
+    private int pendingSmartMissStepAge = Integer.MIN_VALUE;
     private final AttackCooldown clickScheduler = new AttackCooldown();
     private final StopWatch attackTimer = new StopWatch();
     private ClientPlayerEntity manualUsePlayer;
@@ -72,6 +81,15 @@ public class AttackManager implements IMinecraft {
     private long lastMaceHitTime;
 
     void tick() {
+        Aura aura = Aura.getInstance();
+        if (mc.world == null || mc.player == null || aura == null || !aura.isState() || !aura.getSmartMiss().isValue()) {
+            smartMissController.reset();
+            clearPendingSmartMiss();
+        } else {
+            smartMissController.synchronize(mc.world, Aura.target);
+            if (pendingSmartMissTarget != null && pendingSmartMissTarget != Aura.target) clearPendingSmartMiss();
+            if (Aura.target != null) smartMissController.observe(mc.player.age, getObservedHealth(Aura.target));
+        }
         AutoSpear autoSpear = AutoSpear.getInstance();
         if (autoSpear != null && autoSpear.isSequenceActive()) {
             return;
@@ -204,6 +222,8 @@ public class AttackManager implements IMinecraft {
     }
 
     public void resetPendingState() {
+        smartMissController.reset();
+        clearPendingSmartMiss();
         sprintResetHoldTicks = 0;
         sprintResetPreAttackTicks = 0;
         sprintResetAttackReady = false;
@@ -536,6 +556,8 @@ public class AttackManager implements IMinecraft {
             return;
         }
 
+        if (finishPendingSmartMiss(config)) return;
+
         if (maceAttackController.prepareMaceSwapForAttack()) {
             return;
         }
@@ -585,7 +607,7 @@ public class AttackManager implements IMinecraft {
             return;
         }
 
-        executeAttack(config);
+        executeAttack(config, true, false);
     }
 
     private void preAttackEntity(AttackExecutor.AttackPerpetratorConfigurable config) {
@@ -619,7 +641,7 @@ public class AttackManager implements IMinecraft {
             return;
         }
 
-        boolean attacked = executeAttack(config);
+        boolean attacked = executeAttack(config, true, forcedFallMaceHit);
 
         if (attacked && forcedFallMaceHit) {
             maceAttackController.onSmash();
@@ -653,7 +675,7 @@ public class AttackManager implements IMinecraft {
         return predictedBox.raycast(eyePos, eyePos.add(lookVec.multiply(config.getMaximumRange()))).isPresent();
     }
 
-    private boolean executeAttack(AttackExecutor.AttackPerpetratorConfigurable config) {
+    private boolean executeAttack(AttackExecutor.AttackPerpetratorConfigurable config, boolean auraAttack, boolean forcedSmash) {
         if (mc.player == null || config == null || config.getTarget() == null) {
             return false;
         }
@@ -675,6 +697,28 @@ public class AttackManager implements IMinecraft {
         boolean maceAttack = isActuallyHoldingMace();
         float maceHealthBefore = maceAttack ? getObservedHealth(attackTarget) : 0.0F;
 
+        Aura aura = Aura.getInstance();
+        boolean testing = auraAttack && aura != null && aura.getSmartMiss().isValue();
+        if (testing) {
+            smartMissController.synchronize(mc.world, attackTarget);
+            smartMissController.observe(currentAge, getObservedHealth(attackTarget));
+            double damage = AdaptiveDamageUtil.estimate(mc.player.getMainHandStack(), attackTarget, mc.player.fallDistance, forcedSmash);
+            SmartMissController.Decision decision = smartMissController.decide(currentAge, aura.getHitChance().getValue(),
+                    getObservedHealth(mc.player), mc.player.getMaxHealth(), getObservedHealth(attackTarget), attackTarget.getMaxHealth(),
+                    mc.player.getArmor(), attackTarget.getArmor(), damage, mc.player.getAttackCooldownProgress(0), forcedSmash);
+            if (decision != SmartMissController.Decision.ATTACK) {
+                lastAttackPlayerAge = currentAge;
+                if (decision == SmartMissController.Decision.MISS) {
+                    beginSmartMiss(attackTarget);
+                }
+                if (sprintResetCommittedAttack) {
+                    sprintResetCommittedAttack = false;
+                    scheduleLegitSprintRestoreAfterAttack();
+                }
+                return false;
+            }
+            smartMissController.attempted(currentAge, getObservedHealth(attackTarget));
+        }
         lastAttackPlayerAge = currentAge;
 
         mc.interactionManager.attackEntity(mc.player, attackTarget);
@@ -699,6 +743,82 @@ public class AttackManager implements IMinecraft {
         }
 
         return true;
+    }
+
+    private void beginSmartMiss(LivingEntity target) {
+        Aura aura = Aura.getInstance();
+        if (aura == null || target == null) return;
+        RotationManager rotations = RotationManager.INSTANCE;
+        if (rotations.getRotationOverrideOwner() != null && rotations.getRotationOverrideOwner() != aura) return;
+        Vec3d eye = mc.player.getEyePos();
+        Box box = target.getBoundingBox().expand(0.12);
+        Rotation center = RotationUtils.fromVec3d(box.getCenter().subtract(eye));
+        float currentYaw = rotations.getRotation().getYaw();
+        float side = MathHelper.wrapDegrees(currentYaw - center.getYaw()) >= 0 ? 1.0f : -1.0f;
+        double range = Math.max(3.0, eye.distanceTo(box.getCenter()) + 1.0);
+        for (int degrees = 4; degrees <= 100; degrees += 4) {
+            Rotation candidate = new Rotation(center.getYaw() + side * degrees, center.getPitch()).adjustSensitivity();
+            if (box.raycast(eye, eye.add(candidate.toVector().multiply(range))).isEmpty()) {
+                pendingSmartMissTarget = target;
+                pendingSmartMissRotation = candidate;
+                pendingSmartMissAge = mc.player.age;
+                pendingSmartMissStepAge = Integer.MIN_VALUE;
+                rotations.beginRotationOverride(aura);
+                return;
+            }
+        }
+    }
+
+    private boolean finishPendingSmartMiss(AttackExecutor.AttackPerpetratorConfigurable config) {
+        if (pendingSmartMissTarget == null) return false;
+        if (mc.player == null || config.getTarget() != pendingSmartMissTarget
+                || mc.player.age - pendingSmartMissAge > 12) {
+            clearPendingSmartMiss();
+            return true;
+        }
+        if (pendingSmartMissStepAge != mc.player.age) {
+            pendingSmartMissStepAge = mc.player.age;
+            Rotation current = RotationManager.INSTANCE.getRotation();
+            float yaw = current.getYaw() + MathHelper.clamp(
+                    MathHelper.wrapDegrees(pendingSmartMissRotation.getYaw() - current.getYaw()), -14.0f, 14.0f);
+            float pitch = current.getPitch() + MathHelper.clamp(
+                    pendingSmartMissRotation.getPitch() - current.getPitch(), -10.0f, 10.0f);
+            RotationManager.INSTANCE.setOverrideRotation(Aura.getInstance(), new Rotation(yaw, pitch).adjustSensitivity());
+        }
+        Rotation server = RotationManager.INSTANCE.getServerRotation();
+        Rotation applied = RotationManager.INSTANCE.getRotation();
+        if (Math.abs(MathHelper.wrapDegrees(applied.getYaw() - pendingSmartMissRotation.getYaw())) > 1.5f
+                || Math.abs(applied.getPitch() - pendingSmartMissRotation.getPitch()) > 1.5f
+                || Math.abs(MathHelper.wrapDegrees(server.getYaw() - pendingSmartMissRotation.getYaw())) > 1.5f
+                || Math.abs(server.getPitch() - pendingSmartMissRotation.getPitch()) > 1.5f) return true;
+        Vec3d eye = mc.player.getEyePos();
+        Box box = pendingSmartMissTarget.getBoundingBox().expand(0.12);
+        if (box.raycast(eye, eye.add(server.toVector().multiply(Math.max(3.0, eye.distanceTo(box.getCenter()) + 1.0)))).isPresent()) {
+            clearPendingSmartMiss();
+            return true;
+        }
+        lastAttackPlayerAge = mc.player.age;
+        mc.player.swingHand(Hand.MAIN_HAND);
+        smartMissController.missCommitted(mc.player.age);
+        attackTimer.reset();
+        if (isLegacyAttackMode()) scheduleNextLegacyAttack();
+        if (sprintResetCommittedAttack) {
+            sprintResetCommittedAttack = false;
+            scheduleLegitSprintRestoreAfterAttack();
+        }
+        clearPendingSmartMiss();
+        return true;
+    }
+
+    private void clearPendingSmartMiss() {
+        if (pendingSmartMissTarget != null) {
+            Aura aura = Aura.getInstance();
+            if (aura != null) RotationManager.INSTANCE.endRotationOverride(aura);
+        }
+        pendingSmartMissTarget = null;
+        pendingSmartMissRotation = null;
+        pendingSmartMissAge = Integer.MIN_VALUE;
+        pendingSmartMissStepAge = Integer.MIN_VALUE;
     }
 
     public String getMaceDebugStatus() {
@@ -781,7 +901,7 @@ public class AttackManager implements IMinecraft {
             return;
         }
 
-        executeAttack(config);
+        executeAttack(config, false, false);
 
     }
 

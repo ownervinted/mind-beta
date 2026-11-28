@@ -22,6 +22,7 @@ import mind.beta.modules.impl.combat.aura.Rotation;
 public abstract class CameraMixin {
 
     @Shadow private Vec3d pos;
+    @Shadow protected abstract void setPos(Vec3d pos);
 
     @Shadow @Final private BlockPos.Mutable blockPos;
 
@@ -37,6 +38,10 @@ public abstract class CameraMixin {
     private void updateHook(World area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float tickProgress, CallbackInfo ci) {
         CameraEvent event = new CameraEvent(false, 4, new Rotation(yaw, pitch));
         EventManager.callEvent(event);
+        boolean cinematic = mind.beta.modules.impl.render.CameraSettings.applyCinematic(
+                event, focusedEntity, thirdPerson, inverseView);
+        if (cinematic && thirdPerson) setPos(mind.beta.modules.impl.render.CameraSettings.cinematicAnchor(
+                pos, focusedEntity, thirdPerson && event.isCameraClip()));
         Rotation rotation = event.getRotation();
         if (event.isCancelled() && focusedEntity instanceof ClientPlayerEntity player && !player.isSleeping() && thirdPerson) {
             float pitch = inverseView ? -rotation.getPitch() : rotation.getPitch();

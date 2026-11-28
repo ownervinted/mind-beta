@@ -32,17 +32,17 @@ public abstract class EntityMixin implements IMinecraft {
     private void onInit(EntityType<?> type, World world, CallbackInfo ci) {
         client$local = (Entity)(Object)this instanceof ClientPlayerEntity;
     }
-   
+
     @Unique
     private final MinecraftClient client = MinecraftClient.getInstance();
-  
+
     @Inject(method = "getBoundingBox", at = @At("HEAD"), cancellable = true)
     public final void getBoundingBox(CallbackInfoReturnable<Box> cir) {
         BoundingBoxControlEvent event = new BoundingBoxControlEvent(boundingBox, (Entity) (Object) this);
         EventManager.callEvent(event);
         cir.setReturnValue(event.getBox());
     }
-    
+
     @Redirect(method = "updateVelocity", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;movementInputToVelocity(Lnet/minecraft/util/math/Vec3d;FF)Lnet/minecraft/util/math/Vec3d;"))
     public Vec3d hookVelocity(Vec3d movementInput, float speed, float yaw) {
         if ((Object) this == mc.player) {

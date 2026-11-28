@@ -3,6 +3,7 @@
   "package": "mind.beta.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ChatPanelMixin",
     "StorageViewerSilentScreenMixin",
     "StorageViewerScanPacketsMixin",
     "StorageViewerGuiStateMixin",
@@ -38,6 +39,7 @@
     "KeyboardMixin",
     "LightmapTextureManagerMixin",
     "LivingEntityRendererMixin",
+    "EquipmentRendererMixin",
     "MinecraftClientMixin",
     "MinecraftClientAccessor",
     "MixinBuiltChunk",
@@ -54,7 +56,10 @@
     "WeatherRenderingMixin",
     "WorldMixin",
     "WorldRendererMixin",
-    "SectionBuilderMixin"
+    "SectionBuilderMixin",
+    "SeasonBlockColorsMixin",
+    "SeasonSodiumContextAccessor",
+    "SeasonSodiumBlockRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -15,6 +15,7 @@ import mind.beta.modules.module.category.ModuleCategory;
 import mind.beta.modules.module.setting.SettingRepository;
 import mind.beta.modules.impl.render.Hud;
 import mind.beta.screens.hud.Notifications;
+import mind.beta.screens.clickgui.GuiLocalization;
 import mind.beta.util.animations.Animation;
 import mind.beta.util.animations.Decelerate;
 import mind.beta.util.animations.Direction;
@@ -40,6 +41,10 @@ public class ModuleStructure extends SettingRepository implements IMinecraft {
         this.category = category;
     }
 
+    public String getDescription() {
+        return GuiLocalization.description(getClass().getSimpleName(), description);
+    }
+
     @NonFinal
     int key = GLFW.GLFW_KEY_UNKNOWN, type = 1;
 
@@ -48,6 +53,9 @@ public class ModuleStructure extends SettingRepository implements IMinecraft {
 
     @NonFinal
     public boolean favorite;
+
+    @NonFinal
+    boolean bindVisible = true;
 
     public void switchState() {
         setState(!state);

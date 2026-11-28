@@ -19,13 +19,14 @@ public class WorldMixin {
             float tickProgress,
             CallbackInfoReturnable<Float> cir
     ) {
+        if (!((Object) this instanceof net.minecraft.client.world.ClientWorld)) return;
         Ambience ambience = Ambience.getInstance();
 
         if (ambience == null || !ambience.isState()) {
             return;
         }
 
-        if (ambience.weather.isSelected("Clear")) {
+        if (ambience.isWeather("Clear")) {
             cir.setReturnValue(0.0F);
             return;
         }
@@ -42,13 +43,14 @@ public class WorldMixin {
             float tickProgress,
             CallbackInfoReturnable<Float> cir
     ) {
+        if (!((Object) this instanceof net.minecraft.client.world.ClientWorld)) return;
         Ambience ambience = Ambience.getInstance();
 
         if (ambience == null || !ambience.isState()) {
             return;
         }
 
-        if (ambience.weather.isSelected("Thunderstorm")) {
+        if (ambience.isWeather("Thunderstorm")) {
             cir.setReturnValue(ambience.getWeatherIntensity());
             return;
         }

@@ -21,6 +21,7 @@ public class ModuleRepository {
 
     public void setup() {
         builder()
+                .add(new LongJump())
                 .add(new StorageViewer())
                 .add(new Macros())
                 .add(new TargetPearl())
@@ -35,10 +36,12 @@ public class ModuleRepository {
                 .add(new AutoTool())
                 .add(new RegionExploit())
                 .add(new WorldParticles())
+                .add(new WorldLyrics())
                 .add(new Arrows())
                 .add(new Particles())
                 .add(new AuctionHelper())
                 .add(new GlassHands())
+                .add(new ShaderHands())
                 .add(new TriggerBot())
                 .add(new BowSpammer())
                 .add(new Ambience())

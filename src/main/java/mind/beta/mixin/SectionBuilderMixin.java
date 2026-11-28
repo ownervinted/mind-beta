@@ -1,6 +1,8 @@
 package mind.beta.mixin;
 
-import com.llamalad7.mixinextras.injector.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import mind.beta.util.render.SeasonVisuals;
 import mind.beta.util.render.camera.CameraObstructionFade;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.VertexConsumer;
@@ -18,7 +20,7 @@ import java.util.List;
 @Mixin(SectionBuilder.class)
 public class SectionBuilderMixin {
 
-    @WrapWithCondition(
+    @WrapOperation(
             method = "build",
             at = @At(
                     value = "INVOKE",
@@ -26,7 +28,7 @@ public class SectionBuilderMixin {
             ),
             require = 0
     )
-    private boolean mind$skipCameraObstructionBlock(
+    private void mind$renderSeasonBlock(
             BlockRenderManager blockRenderManager,
             BlockState state,
             BlockPos pos,
@@ -34,8 +36,10 @@ public class SectionBuilderMixin {
             MatrixStack matrices,
             VertexConsumer vertexConsumer,
             boolean cull,
-            List<BlockModelPart> parts
+            List<BlockModelPart> parts, Operation<Void> original
     ) {
-        return !CameraObstructionFade.shouldHideInChunk(pos);
+        if (CameraObstructionFade.shouldHideInChunk(pos)) return;
+        original.call(blockRenderManager, state, pos, world, matrices, vertexConsumer, cull, parts);
+        SeasonVisuals.snowCap(blockRenderManager, state, pos, world, matrices, vertexConsumer);
     }
 }

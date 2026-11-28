@@ -1,4 +1,4 @@
-/* Copyright Mind */
+
 package mind.beta.modules.impl.combat.aura.custom;
 
 import mind.beta.modules.module.setting.implement.BezierSetting;

@@ -2,11 +2,13 @@
 
 layout(std140) uniform KawaseData {
     vec4 params;
+    vec4 bounds;
 };
 
 out vec2 texCoord;
 out vec2 texelSize;
 out float offset;
+out vec4 sampleBounds;
 
 void main() {
     vec2 positions[6] = vec2[](
@@ -31,4 +33,5 @@ void main() {
     texCoord = uvs[gl_VertexID];
     texelSize = 1.0 / params.xy;
     offset = params.z;
+    sampleBounds = bounds;
 }

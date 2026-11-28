@@ -1,6 +1,5 @@
 package mind.beta.screens.hud;
 
-import mind.beta.util.render.theme.ThemeColors;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -16,29 +15,28 @@ import mind.beta.util.render.GuiTransform;
 import mind.beta.util.render.font.Fonts;
 
 import java.awt.Color;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import mind.beta.util.render.font.FontPipeline;
+import mind.beta.util.render.item.ItemRender;
 
 public class TargetHud extends AbstractHudElement {
 
     private static final Identifier STEVE_TEXTURE =
             Identifier.of("minecraft", "textures/entity/player/wide/steve.png");
 
-    private static final float HUD_WIDTH = 128f;
-    private static final float HUD_HEIGHT = 34f;
-    private static final float LEFT_WIDTH = 34f;
-    private static final float RADIUS = 9f;
+    private static final float HUD_WIDTH = 140f;
+    private static final float HUD_HEIGHT = 38f;
+    private static final float LEFT_WIDTH = 38f;
+    private static final float RADIUS = HUD_HEIGHT / 2f;
 
     private static final float FACE_SIZE = 21f;
-    private static final float FONT_SIZE = 7f;
-    private static final float HP_FONT_SIZE = 6.5f;
+    private static final float FONT_SIZE = 9f;
+    private static final float HP_FONT_SIZE = 9f;
 
-    private static final long TERMINATED_DURATION = 1500L;
-    private static final float TERMINATED_FONT_SIZE = 10.5f;
-    private static final float TERMINATED_SPACING = 2f;
 
     private LivingEntity lastTarget;
 
-    private boolean terminated;
-    private long terminatedStartedAt;
 
     private float visibilityAnimation;
     private float blurAnimation;
@@ -46,7 +44,11 @@ public class TargetHud extends AbstractHudElement {
     private float healthAnimation;
     private float trailAnimation;
     private float absorptionAnimation;
-    private float displayedHealth;
+    private final char[] digits = {' ', ' '};
+    private final char[] oldDigits = {' ', ' '};
+    private final float[] digitProgress = {1f, 1f};
+    private final float[] digitDirection = {1f, 1f};
+    private int lastHp = -1;
 
     private long lastFrameTime = System.currentTimeMillis();
 
@@ -58,8 +60,7 @@ public class TargetHud extends AbstractHudElement {
     public boolean visible() {
         return visibilityAnimation > 0f
                 || blurAnimation > 0f
-                || terminated
-                || Aura.target != null
+                || isLiveTarget(Aura.target)
                 || isChat(mc.currentScreen);
     }
 
@@ -76,26 +77,9 @@ public class TargetHud extends AbstractHudElement {
     }
 
     private void syncTarget() {
-        if (terminated) {
-            return;
-        }
-
         LivingEntity auraTarget = Aura.target;
 
-        if (lastTarget != null
-                && lastTarget != mc.player
-                && isTerminated(lastTarget)) {
-            startTermination();
-            return;
-        }
-
-        if (auraTarget != null) {
-            if (isTerminated(auraTarget)) {
-                lastTarget = auraTarget;
-                startTermination();
-                return;
-            }
-
+        if (isLiveTarget(auraTarget)) {
             if (lastTarget != auraTarget) {
                 lastTarget = auraTarget;
                 resetTargetAnimations();
@@ -112,35 +96,11 @@ public class TargetHud extends AbstractHudElement {
         }
     }
 
-    private boolean isTerminated(LivingEntity entity) {
-        return entity != null
-                && entity != mc.player
-                && (!entity.isAlive() || entity.getHealth() <= 0f);
-    }
-
-    private void startTermination() {
-        if (terminated || lastTarget == null || lastTarget == mc.player) {
-            return;
-        }
-
-        terminated = true;
-        terminatedStartedAt = System.currentTimeMillis();
-        visibilityAnimation = 1f;
-        blurAnimation = 1f;
-    }
-
-    private void finishTermination() {
-        terminated = false;
-        terminatedStartedAt = 0L;
-        visibilityAnimation = 0f;
-        blurAnimation = 0f;
-        lastTarget = null;
+    private boolean isLiveTarget(LivingEntity entity) {
+        return entity != null && entity.isAlive() && entity.getHealth() > 0f;
     }
 
     private void resetTargetAnimations() {
-        terminated = false;
-        terminatedStartedAt = 0L;
-
         if (lastTarget == null) {
             return;
         }
@@ -152,7 +112,7 @@ public class TargetHud extends AbstractHudElement {
         healthAnimation = clamp01(health / maxHealth);
         trailAnimation = healthAnimation;
         absorptionAnimation = clamp01(absorption / maxHealth);
-        displayedHealth = health + absorption;
+        lastHp = -1;
     }
 
     @Override
@@ -161,23 +121,7 @@ public class TargetHud extends AbstractHudElement {
         float delta = Math.min((now - lastFrameTime) / 1000f, 0.05f);
         lastFrameTime = now;
 
-        float terminatedProgress = 0f;
-
-        if (terminated) {
-            terminatedProgress = clamp01(
-                    (now - terminatedStartedAt) / (float) TERMINATED_DURATION
-            );
-
-            if (terminatedProgress >= 1f) {
-                finishTermination();
-                return;
-            }
-        }
-
-        boolean shouldShow =
-                terminated
-                        || Aura.target != null
-                        || isChat(mc.currentScreen);
+        boolean shouldShow = isLiveTarget(Aura.target) || isChat(mc.currentScreen);
 
         visibilityAnimation = moveLinear(
                 visibilityAnimation,
@@ -203,53 +147,16 @@ public class TargetHud extends AbstractHudElement {
         float x = getX();
         float y = getY();
 
-        float terminationEnvelope = terminated
-                ? (float) Math.sin(Math.PI * terminatedProgress)
-                : 0f;
-
-        float shakeX = terminated
-                ? (float) Math.sin(now * 0.047) * 0.62f * terminationEnvelope
-                : 0f;
-
-        float shakeY = terminated
-                ? (float) Math.sin(now * 0.061 + 1.35) * 0.34f * terminationEnvelope
-                : 0f;
-
-        x += shakeX;
-        y += shakeY;
-
         float centerX = x + HUD_WIDTH * 0.5f;
         float centerY = y + HUD_HEIGHT * 0.5f;
 
         float open = easeInOutCubic(visibilityAnimation);
 
-        if (terminated) {
-            float exit = smoothStep(
-                    clamp01((terminatedProgress - 0.88f) / 0.12f)
-            );
-
-            open *= 1f - exit;
-        }
-
         if (open <= 0.001f) {
             return;
         }
 
-        float contentAlpha = terminated
-                ? 1f - smoothStep(clamp01(terminatedProgress / 0.34f))
-                : 1f;
-
-        float terminatedAlpha = terminated
-                ? smoothStep(clamp01((terminatedProgress - 0.08f) / 0.28f))
-                : 0f;
-
-        if (terminated) {
-            float textExit = smoothStep(
-                    clamp01((terminatedProgress - 0.84f) / 0.16f)
-            );
-
-            terminatedAlpha *= 1f - textExit;
-        }
+        float contentAlpha = 1f;
 
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(centerX, centerY);
@@ -279,6 +186,7 @@ public class TargetHud extends AbstractHudElement {
                 );
 
                 drawContent(
+                        context,
                         x,
                         y,
                         HUD_WIDTH,
@@ -289,15 +197,6 @@ public class TargetHud extends AbstractHudElement {
                 );
             }
 
-            if (terminatedAlpha > 0.002f) {
-                drawTerminated(
-                        x,
-                        y,
-                        HUD_WIDTH,
-                        HUD_HEIGHT,
-                        terminatedAlpha
-                );
-            }
         } finally {
             GuiTransform.end();
             context.getMatrices().popMatrix();
@@ -313,25 +212,8 @@ public class TargetHud extends AbstractHudElement {
             float leftWidth,
             float contentAlpha
     ) {
-        if (terminated) {
-            Render2D.rect(x, y, width, height, 0xFFB41420, radius);
-        } else {
-            HudPanelStyle.panel(x, y, width, height, radius, 255);
-        }
+        HudPanelStyle.island(x, y, width, height, radius, 255);
 
-        if (contentAlpha > 0.002f) {
-            Render2D.rect(
-                    x + leftWidth,
-                    y + 6f,
-                    0.7f,
-                    Math.max(0f, height - 12f),
-                    withAlpha(
-                            targetHudColor(0, 128, 255, 18).getRGB(),
-                            contentAlpha
-                    ),
-                    0f
-            );
-        }
     }
 
     private void drawFace(
@@ -368,12 +250,12 @@ public class TargetHud extends AbstractHudElement {
         int color = (Math.round(255f * contentAlpha) << 24)
                 | (255 << 16) | (greenBlue << 8) | greenBlue;
 
-        float faceSize = Math.min(leftWidth, height) - 6f;
+        float faceSize = Math.min(leftWidth, height) - 10f;
         float faceX = x + leftWidth * 0.5f - faceSize * 0.5f;
         float faceY = y + height * 0.5f - faceSize * 0.5f;
-        float faceRadius = 7f;
+        float faceRadius = faceSize * .5f;
 
-        Render2D.texture(
+        drawFaceTexture(
                 texture,
                 faceX,
                 faceY,
@@ -384,11 +266,11 @@ public class TargetHud extends AbstractHudElement {
                 16f / 64f,
                 16f / 64f,
                 color,
-                0f,
+                1f,
                 faceRadius
         );
 
-        Render2D.texture(
+        drawFaceTexture(
                 texture,
                 faceX,
                 faceY,
@@ -399,12 +281,20 @@ public class TargetHud extends AbstractHudElement {
                 48f / 64f,
                 16f / 64f,
                 color,
-                0f,
+                1f,
                 faceRadius
         );
     }
 
+    private void drawFaceTexture(Identifier texture, float x, float y, float w, float h,
+                                 float u0, float v0, float u1, float v1, int color, float smoothing, float radius) {
+        mind.beta.Initialization.getInstance().getManager().getRenderCore().getTexturePipeline()
+                .drawNearestTexture(texture, x, y, w, h, u0, v0, u1, v1,
+                        new int[]{color,color,color,color}, new float[]{radius,radius,radius,radius}, smoothing);
+    }
+
     private void drawContent(
+            DrawContext context,
             float x,
             float y,
             float width,
@@ -425,7 +315,7 @@ public class TargetHud extends AbstractHudElement {
 
         float targetHealth = hiddenHealth ? 1f : clamp01(health / maxHealth);
         float targetAbsorption = hiddenHealth ? 0f : clamp01(absorption / maxHealth);
-        float targetDisplay = hiddenHealth ? maxHealth : health;
+
 
         healthAnimation = dampSnap(healthAnimation, targetHealth, delta, 11f, 0.001f);
 
@@ -435,206 +325,107 @@ public class TargetHud extends AbstractHudElement {
 
         trailAnimation = dampSnap(trailAnimation, targetHealth, delta, 6.5f, 0.001f);
         absorptionAnimation = dampSnap(absorptionAnimation, targetAbsorption, delta, 9f, 0.001f);
-        displayedHealth = dampSnap(displayedHealth, targetDisplay, delta, 10f, 0.01f);
 
-        float contentX = x + leftWidth + 7f;
-        float rightPadding = 7f;
-        float contentRight = x + width - rightPadding;
-        float contentWidth = Math.max(0f, contentRight - contentX);
 
+        float ringSize = 27f;
+        float ringX = x + width - 6f - ringSize;
+        float ringY = y + (height - ringSize) * .5f;
+        float contentX = x + leftWidth + 2f;
+        float nameSpace = Math.max(0f, ringX - contentX - 5f);
         String name = lastTarget.getName().getString();
-        String healthString = hiddenHealth
-                ? "??"
-                : formatHearts(displayedHealth, maxHealth);
+        if (Fonts.MEDIUM.getWidth(name, FONT_SIZE) > nameSpace) {
+            FontPipeline.beginTextFade(contentX, contentX + nameSpace, Math.min(9f, nameSpace), 0f, 1f);
+            try { Fonts.MEDIUM.draw(name, contentX, y + 5f, FONT_SIZE, withAlpha(HudPanelStyle.text(255), contentAlpha)); }
+            finally { FontPipeline.endTextFade(); }
+        } else Fonts.MEDIUM.draw(name, contentX, y + 5f, FONT_SIZE, withAlpha(HudPanelStyle.text(255), contentAlpha));
+        drawEquipment(context, contentX, y + 19f, nameSpace, contentAlpha);
 
-        float nameY = y + 7f;
-        float hpWidth = Fonts.MEDIUM.getWidth(healthString, HP_FONT_SIZE);
-        float nameSpace = Math.max(0f, contentWidth - hpWidth - 6f);
-        while (!name.isEmpty() && Fonts.MEDIUM.getWidth(name, FONT_SIZE) > nameSpace) {
-            int last = name.offsetByCodePoints(name.length(), -1);
-            name = name.substring(0, last);
-        }
-
-        float barX = contentX;
-        float barY = y + height - 9f;
-        float barWidth = contentWidth;
-        float barHeight = 4f;
-        float barRadius = barHeight * 0.5f;
-
-        Render2D.rect(
-                barX,
-                barY,
-                barWidth,
-                barHeight,
-                withAlpha(
-                        targetHudColor(8, 18, 30, 175).getRGB(),
-                        contentAlpha
-                ),
-                barRadius
-        );
-
-        float trail = clamp01(trailAnimation);
         float hp = clamp01(healthAnimation);
-        float absorptionProgress = clamp01(absorptionAnimation);
+        float trail = clamp01(trailAnimation);
+        float extra = Network.isFunTime() ? 0f : Math.min(clamp01(absorptionAnimation), 1f - hp);
+        drawHealthArc(ringX, ringY, ringSize, 0f, 1f,
+                withAlpha(HudPanelStyle.track(210), contentAlpha));
+        drawHealthArc(ringX, ringY, ringSize, 0f, trail,
+                withAlpha(HudPanelStyle.accent(90), contentAlpha));
+        drawHealthArc(ringX, ringY, ringSize, 0f, hp,
+                withAlpha(HudPanelStyle.accent(245), contentAlpha));
+        drawHealthArc(ringX, ringY, ringSize, hp, extra,
+                withAlpha(0xE1E1B64B, contentAlpha));
 
-        if (trail > hp + 0.002f) {
-            Render2D.rect(
-                    barX,
-                    barY,
-                    barWidth * trail,
-                    barHeight,
-                    withAlpha(
-                            targetHudColor(70, 105, 145, 165).getRGB(),
-                            contentAlpha
-                    ),
-                    barRadius
-            );
-        }
-
-        if (hp > 0.002f) {
-            int healthColor = getHealthColor(hp);
-
-            Render2D.rect(
-                    barX,
-                    barY,
-                    barWidth * hp,
-                    barHeight,
-                    withAlpha(healthColor, contentAlpha),
-                    barRadius
-            );
-        }
-
-        if (absorptionProgress > 0.002f && !Network.isFunTime()) {
-            float absorptionWidth = Math.min(
-                    barWidth * absorptionProgress,
-                    Math.max(0f, barWidth - barWidth * hp)
-            );
-
-            if (absorptionWidth > 0.01f) {
-                Render2D.rect(
-                        barX + barWidth * hp,
-                        barY,
-                        absorptionWidth,
-                        barHeight,
-                        withAlpha(
-                                targetHudColor(225, 182, 75, 235).getRGB(),
-                                contentAlpha
-                        ),
-                        barRadius
-                );
-            }
-        }
-        Fonts.MEDIUM.draw(
-                name,
-                contentX,
-                nameY,
-                FONT_SIZE,
-                withAlpha(
-                        targetHudColor(228, 232, 238, 236).getRGB(),
-                        contentAlpha
-                )
-        );
-
-        Fonts.MEDIUM.draw(
-                healthString,
-                contentRight - hpWidth,
-                nameY + 0.25f,
-                HP_FONT_SIZE,
-                withAlpha(
-                        terminated && ThemeColors.isLight()
-                                ? new Color(205, 227, 255, 230).getRGB()
-                                : HudPanelStyle.accent(230),
-                        contentAlpha
-                )
-        );
-
+        drawDigits(Math.round(targetHealth * 20f), ringX + ringSize * .5f, ringY + ringSize * .5f, delta, contentAlpha);
     }
 
-    private void drawTerminated(
-            float x,
-            float y,
-            float width,
-            float height,
-            float alpha
-    ) {
-        String text = "TERMINATED";
-
-        float textWidth = getSpacedTextWidth(
-                text,
-                TERMINATED_FONT_SIZE,
-                TERMINATED_SPACING
-        );
-
-        float textHeight = Fonts.BOLD.getHeight(
-                TERMINATED_FONT_SIZE
-        );
-
-        float textX = x + width * 0.5f - textWidth * 0.5f;
-        float textY = y + height * 0.5f - textHeight * 0.5f + 0.3f;
-
-        drawSpacedBoldText(
-                text,
-                textX,
-                textY,
-                TERMINATED_FONT_SIZE,
-                TERMINATED_SPACING,
-                targetHudColor(
-                        255,
-                        255,
-                        255,
-                        Math.round(245f * alpha)
-                ).getRGB()
-        );
+    private void drawEquipment(DrawContext context, float x, float y, float width, float alpha) {
+        ItemStack[] stacks = {
+                lastTarget.getEquippedStack(EquipmentSlot.HEAD),
+                lastTarget.getEquippedStack(EquipmentSlot.CHEST),
+                lastTarget.getEquippedStack(EquipmentSlot.LEGS),
+                lastTarget.getEquippedStack(EquipmentSlot.FEET),
+                lastTarget.getMainHandStack(), lastTarget.getOffHandStack()
+        };
+        int count = 0;
+        for (ItemStack stack : stacks) if (!stack.isEmpty()) count++;
+        if (count == 0) return;
+        float gap = 2f;
+        float size = Math.min(12f, (width - (count - 1) * gap) / count);
+        if (size <= 0f) return;
+        for (ItemStack stack : stacks) {
+            if (stack.isEmpty()) continue;
+            ItemRender.drawItemWithContext(context, stack, x, y + (12f - size) * .5f, size / 16f, alpha);
+            x += size + gap;
+        }
     }
 
-    private float getSpacedTextWidth(
-            String text,
-            float size,
-            float spacing
-    ) {
-        float width = 0f;
-
-        for (int i = 0; i < text.length(); i++) {
-            width += Fonts.BOLD.getWidth(
-                    String.valueOf(text.charAt(i)),
-                    size
-            );
-
-            if (i < text.length() - 1) {
-                width += spacing;
+    private void drawDigits(int hp, float cx, float cy, float delta, float alpha) {
+        hp = Math.clamp(hp, 0, 20);
+        char[] next = {hp >= 10 ? (char) ('0' + hp / 10) : ' ', (char) ('0' + hp % 10)};
+        for (int i = 0; i < 2; i++) {
+            if (lastHp < 0) {
+                digits[i] = oldDigits[i] = next[i];
+                digitProgress[i] = 1f;
+            } else if (digits[i] != next[i]) {
+                oldDigits[i] = digits[i];
+                digits[i] = next[i];
+                digitProgress[i] = 0f;
+                digitDirection[i] = hp < lastHp ? -1f : 1f;
             }
+            digitProgress[i] = Math.min(1f, digitProgress[i] + delta / .24f);
         }
-
-        return width;
+        lastHp = hp;
+        float slot = Fonts.MEDIUM.getWidth("0", HP_FONT_SIZE) + .5f;
+        float baseY = cy - Fonts.MEDIUM.getHeight(HP_FONT_SIZE) * .5f;
+        float shift = digits[0] == ' ' ? 0f : slot * .5f;
+        if (oldDigits[0] != digits[0]) {
+            float previous = oldDigits[0] == ' ' ? 0f : slot * .5f;
+            shift = previous + (shift - previous) * smoothStep(digitProgress[0]);
+        }
+        for (int i = 0; i < 2; i++) {
+            float center = cx + (i == 0 ? -slot : 0f) + shift;
+            float t = smoothStep(digitProgress[i]);
+            float dy = 5f * digitDirection[i];
+            if (t < 1f && oldDigits[i] != ' ') drawDigit(oldDigits[i], center, baseY + dy * t, alpha * (1f - t));
+            if (digits[i] != ' ') drawDigit(digits[i], center, baseY - dy * (1f - t), alpha * t);
+        }
     }
 
-    private void drawSpacedBoldText(
-            String text,
-            float x,
-            float y,
-            float size,
-            float spacing,
-            int color
-    ) {
-        float cursor = x;
+    private void drawDigit(char digit, float cx, float y, float alpha) {
+        String text = String.valueOf(digit);
+        Fonts.MEDIUM.draw(text, cx - Fonts.MEDIUM.getWidth(text, HP_FONT_SIZE) * .5f, y,
+                HP_FONT_SIZE, withAlpha(HudPanelStyle.text(255), alpha));
+    }
 
-        for (int i = 0; i < text.length(); i++) {
-            String glyph = String.valueOf(text.charAt(i));
+    private void drawHealthArc(float x, float y, float size, float start, float length, int color) {
+        if (length <= 0.001f) return;
+        float degree = Math.min(360f, length * 360f);
+        Render2D.arc(GuiTransform.transformX(x), GuiTransform.transformY(y),
+                GuiTransform.transformWidth(size), GuiTransform.transformThickness(2.2f),
+                degree, 90f + start * 360f + degree * 0.5f, color);
+    }
 
-            Fonts.BOLD.draw(
-                    glyph,
-                    cursor,
-                    y,
-                    size,
-                    color
-            );
-
-            cursor += Fonts.BOLD.getWidth(glyph, size);
-
-            if (i < text.length() - 1) {
-                cursor += spacing;
-            }
-        }
+    private String formatHealth(float health) {
+        int tenths = Math.round(Math.max(0f, health) * 10f);
+        return tenths % 10 == 0 ? Integer.toString(tenths / 10)
+                : (tenths / 10) + "." + (tenths % 10);
     }
 
     private float getHealth(LivingEntity entity) {
@@ -647,39 +438,8 @@ public class TargetHud extends AbstractHudElement {
         return entity.getHealth();
     }
 
-    private String formatHearts(float health, float maxHealth) {
-        if (maxHealth <= 0f) {
-            return "0";
-        }
-
-        float hearts = clamp01(health / maxHealth) * 10f;
-
-        if (hearts >= 9.95f) {
-            return "10";
-        }
-
-        if (hearts >= 1f) {
-            return String.format("%.1f", hearts);
-        }
-
-        return String.format("%.2f", hearts);
-    }
-
     private Color targetHudColor(int red, int green, int blue, int alpha) {
-        if (terminated && ThemeColors.isLight()) {
-            return new Color(red, green, blue, alpha);
-        }
-        return ThemeColors.color(red, green, blue, alpha);
-    }
-
-    private int getHealthColor(float healthPercent) {
-        float t = clamp01(healthPercent);
-
-        int red = Math.round(34f + (0f - 34f) * t);
-        int green = Math.round(92f + (128f - 92f) * t);
-        int blue = Math.round(172f + (255f - 172f) * t);
-
-        return targetHudColor(red, green, blue, 235).getRGB();
+        return HudPanelStyle.color(red, green, blue, alpha);
     }
 
     private float moveLinear(

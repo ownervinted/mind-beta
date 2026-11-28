@@ -104,6 +104,10 @@ float dither(vec2 coord) {
 }
 
 void main() {
+    if (innerBlur < 0.0) {
+        fragColor = fragColors[0];
+        return;
+    }
     vec2 halfSize = rectSize * 0.5;
     vec2 center = pixelCoord - halfSize;
 

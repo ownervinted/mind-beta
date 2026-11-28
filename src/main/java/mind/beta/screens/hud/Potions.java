@@ -1,17 +1,13 @@
 package mind.beta.screens.hud;
 
-import mind.beta.util.render.theme.ThemeColors;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.util.Identifier;
-import mind.beta.Initialization;
 import mind.beta.client.draggables.AbstractHudElement;
-import mind.beta.screens.clickgui.impl.background.render.GuiTheme;
 import mind.beta.util.render.GuiTransform;
-import mind.beta.util.render.Render2D;
 import mind.beta.util.render.font.Fonts;
+import mind.beta.util.render.svg.SvgIcons;
+import mind.beta.util.render.font.FontPipeline;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -19,27 +15,19 @@ import java.util.List;
 
 public class Potions extends AbstractHudElement {
 
-    private static final Identifier BACKGROUND_IMAGE =
-            Identifier.of("mind", "textures/background/pink.png");
-    private static final float BACKGROUND_ASPECT = 5120f / 2880f;
-    private static final float BACKGROUND_BLUR = 2.5f;
 
-    private static final float CLOSED_WIDTH = 28f;
+    private static final float CLOSED_WIDTH = 76f;
     private static final float MIN_OPEN_WIDTH = 76f;
-    private static final float BASE_HEIGHT = 19f;
+    private static final float BASE_HEIGHT = 20f;
     private static final float LEFT_WIDTH = 22f;
     private static final float ROW_HEIGHT = 13f;
     private static final float VERTICAL_PADDING = 3f;
-    private static final float RADIUS = 9.5f;
+    private static final float RADIUS = 5f;
     private static final float FONT_SIZE = 7.0f;
     private static int accentTextColor() {
-        return ThemeColors.accentText(230);
+        return HudPanelStyle.accent(230);
     }
 
-    private static final int PANEL_R = GuiTheme.PANEL_RED;
-    private static final int PANEL_G = GuiTheme.PANEL_GREEN;
-    private static final int PANEL_B = GuiTheme.PANEL_BLUE;
-    private static final int CONTENT_ALPHA = 175;
 
     private final List<PotionEntry> entries = new ArrayList<>();
 
@@ -108,6 +96,8 @@ public class Potions extends AbstractHudElement {
                         .orElse("unknown_" + effect.hashCode());
 
                 String name = effect.getEffectType().value().getName().getString();
+                int amplifier = effect.getAmplifier();
+                if (amplifier > 0) name += " " + (amplifier + 1);
                 String duration = formatDuration(effect.getDuration());
 
                 PotionEntry entry = findEntry(id);
@@ -128,7 +118,7 @@ public class Potions extends AbstractHudElement {
     @Override
     public void drawDraggable(DrawContext context, int alpha) {
         long now = System.currentTimeMillis();
-        float delta = Math.min((now - lastFrameTime) / 1000f, 0.05f);
+        float delta = Math.max(0f, Math.min((now - lastFrameTime) / 1000f, 0.05f));
         lastFrameTime = now;
 
         if (alpha <= 0) {
@@ -139,8 +129,8 @@ public class Potions extends AbstractHudElement {
         entries.removeIf(entry -> !entry.visible && entry.animation <= 0f);
 
         boolean chat = isChat(mc.currentScreen);
-        boolean example = !hasTargetEntries() && chat;
-        boolean shouldShow = hasTargetEntries() || example;
+        boolean example = !hasTargetEntries() && !hasVisibleEntries() && chat;
+        boolean shouldShow = hasTargetEntries() || hasVisibleEntries() || chat;
 
         visibilityAnimation = moveLinear(
                 visibilityAnimation,
@@ -171,252 +161,50 @@ public class Potions extends AbstractHudElement {
         float x = getX();
         float y = getY();
 
-        float open = easeInOutCubic(visibilityAnimation);
-        float centerX = x + widthAnimation * 0.5f;
-        float centerY = y + heightAnimation * 0.5f;
-
-        context.getMatrices().pushMatrix();
-        context.getMatrices().translate(centerX, centerY);
-        context.getMatrices().scale(open, open);
-        context.getMatrices().translate(-centerX, -centerY);
-
-        GuiTransform.begin(open, centerX, centerY);
-
-        try {
-            renderBackgroundImage(x, y, widthAnimation, heightAnimation, alpha);
-
-            Render2D.rect(
-                    x,
-                    y,
-                    widthAnimation,
-                    heightAnimation,
-                    ThemeColors.color(PANEL_R, PANEL_G, PANEL_B, CONTENT_ALPHA).getRGB(),
-                    RADIUS
-            );
-
-            renderLeftMark(
-                    x,
-                    y,
-                    heightAnimation,
-                    LEFT_WIDTH
-            );
-
-            Render2D.rect(
-                    x + LEFT_WIDTH,
-                    y + 6f,
-                    0.7f,
-                    Math.max(0f, heightAnimation - 12f),
-                    ThemeColors.color(0, 128, 255, 18).getRGB(),
-                    0f
-            );
-
-            float contentX = x + LEFT_WIDTH;
-            float contentWidth = Math.max(0f, widthAnimation - LEFT_WIDTH);
-
-            if (example) {
-                renderRow(
-                        "Example Effect",
-                        "00:00",
-                        contentX,
-                        y + heightAnimation * 0.5f,
-                        contentWidth,
-                        1f
-                );
-            } else {
-                float currentY = y + VERTICAL_PADDING;
-
-                for (PotionEntry entry : entries) {
-                    if (entry.animation <= 0f) {
-                        continue;
-                    }
-
-                    float rowProgress = easeInOutCubic(entry.animation);
-                    float animatedRowHeight = ROW_HEIGHT * rowProgress;
-                    float targetCenter = currentY + animatedRowHeight * 0.5f;
-
-                    if (Float.isNaN(entry.renderOffsetY)) {
-                        entry.renderOffsetY = targetCenter - y;
-                    } else {
-                        entry.renderOffsetY = dampSnap(
-                                entry.renderOffsetY,
-                                targetCenter - y,
-                                delta,
-                                34f,
-                                0.015f
-                        );
-                    }
-
-                    float rowCenter = y + entry.renderOffsetY;
-
-                    renderRow(
-                            entry.name,
-                            entry.duration,
-                            contentX,
-                            rowCenter,
-                            contentWidth,
-                            rowProgress
-                    );
-
-                    currentY += animatedRowHeight;
-                }
+        int opacity = Math.round(alpha * easeInOutCubic(visibilityAnimation));
+        HudPanelStyle.island(x, y, widthAnimation, heightAnimation, 7f, opacity);
+        SvgIcons.draw("hud-potions", x + 7f, y + 5.5f, 9f, HudPanelStyle.text(opacity));
+        Fonts.MEDIUM.draw("Potions", x + 21f, y + (BASE_HEIGHT - Fonts.MEDIUM.getHeight(9f)) * .5f, 9f, HudPanelStyle.text(opacity));
+        float currentY = y + BASE_HEIGHT;
+        if (example) {
+            renderRow("Speed II", "01:24", x, currentY + ROW_HEIGHT * .5f, widthAnimation, 1f, opacity);
+        } else {
+            for (PotionEntry entry : entries) {
+                float progress = easeInOutCubic(entry.animation);
+                if (progress <= .001f) continue;
+                float center = currentY + ROW_HEIGHT * progress * .5f;
+                renderRow(entry.name, entry.duration, x, center, widthAnimation, progress, opacity);
+                currentY += ROW_HEIGHT * progress;
             }
-        } finally {
-            GuiTransform.end();
-            context.getMatrices().popMatrix();
         }
     }
 
-    private void renderBackgroundImage(float x, float y, float width, float height, int alpha) {
-        if (width <= 0f || height <= 0f) {
-            return;
-        }
-        if (mind.beta.util.render.theme.BackgroundMode.isBlur()) {
-            HudPanelStyle.panel(x, y, width, height, RADIUS, alpha);
-            return;
-        }
-        if (ThemeColors.isLight()) {
-            Render2D.rect(x, y, width, height,
-                    (Math.max(0, Math.min(255, alpha)) << 24) | 0xF7F9FD, RADIUS);
-            return;
-        }
-
-        float panelAspect = width / height;
-        float uSpan = Math.min(1f, panelAspect / BACKGROUND_ASPECT);
-        float vSpan = Math.min(1f, BACKGROUND_ASPECT / panelAspect);
-        float u0 = (1f - uSpan) * 0.5f;
-        float v0 = (1f - vSpan) * 0.5f;
-        int tint = ThemeColors.textureTint(alpha);
-
-        Initialization.getInstance().getManager().getRenderCore().getTexturePipeline()
-                .drawBlurredTexture(
-                        BACKGROUND_IMAGE,
-                        x,
-                        y,
-                        width,
-                        height,
-                        u0,
-                        v0,
-                        u0 + uSpan,
-                        v0 + vSpan,
-                        new int[]{tint, tint, tint, tint},
-                        new float[]{RADIUS, RADIUS, RADIUS, RADIUS},
-                        BACKGROUND_BLUR
-                );
-
-        Render2D.rect(
-                x,
-                y,
-                width,
-                height,
-                ThemeColors.color(0, 64, 128, Math.round(42f * alpha / 255f)).getRGB(),
-                RADIUS
-        );
-    }
-
-    private void renderLeftMark(
-            float x,
-            float y,
-            float drawHeight,
-            float leftWidth
-    ) {
-        String icon = "I";
-        float iconSize = 8f;
-        float iconWidth = Fonts.MIND_FONT.getWidth(icon, iconSize);
-
-        Fonts.MIND_FONT.draw(
-                icon,
-                x + leftWidth * 0.5f - iconWidth * 0.5f,
-                y + drawHeight * 0.5f - iconSize * 0.5f + 0.5f,
-                iconSize,
-                accentTextColor()
-        );
-    }
-
-    private void renderRow(
-            String name,
-            String duration,
-            float contentX,
-            float centerY,
-            float contentWidth,
-            float rowProgress
-    ) {
-        if (rowProgress <= 0.001f) {
-            return;
-        }
-
-        float cardScale = smoothStep(rowProgress);
-
-        float fontSize = FONT_SIZE * cardScale;
-        float baseDurationWidth = Fonts.MEDIUM.getWidth(duration, FONT_SIZE);
-        float durationWidth = Fonts.MEDIUM.getWidth(duration, fontSize);
-
-        float durationPadding = 4f * cardScale;
-        float durationBoxWidth = baseDurationWidth * cardScale + durationPadding * 2f;
-
-        float nameX = contentX + 6f;
-        float textY = centerY - fontSize * 0.5f + 0.35f;
-
-        float durationX = contentX + contentWidth - 5f - durationBoxWidth;
-
-        Fonts.MEDIUM.draw(
-                name,
-                nameX,
-                textY,
-                fontSize,
-                ThemeColors.color(228, 232, 238, 236).getRGB()
-        );
-
-        Fonts.MEDIUM.draw(
-                duration,
-                durationX + durationBoxWidth * 0.5f - durationWidth * 0.5f,
-                textY,
-                fontSize,
-                accentTextColor()
-        );
+    private void renderRow(String name, String detail, float x, float center, float width, float progress, int opacity) {
+        int a = Math.round(opacity * progress);
+        float ty = center - Fonts.MEDIUM.getHeight(FONT_SIZE) * .5f + 2f * (1f - progress);
+        float dw = Fonts.MEDIUM.getWidth(detail, FONT_SIZE);
+        float max = width - 24f - dw;
+        if (max <= 0f || a <= 0) return;
+        float tx = x + 8f;
+        Fonts.MEDIUM.draw(detail, x + width - 8f - dw, ty, FONT_SIZE, HudPanelStyle.muted(a));
+        if (Fonts.MEDIUM.getWidth(name, FONT_SIZE) > max) {
+            FontPipeline.beginTextFade(tx, tx + max, Math.min(7f, max), 0f, 1f);
+            try { Fonts.MEDIUM.draw(name, tx, ty, FONT_SIZE, HudPanelStyle.text(a)); }
+            finally { FontPipeline.endTextFade(); }
+        } else Fonts.MEDIUM.draw(name, tx, ty, FONT_SIZE, HudPanelStyle.text(a));
     }
 
     private float calculateWidth(boolean example) {
-        float target = MIN_OPEN_WIDTH;
-
-        if (example) {
-            float name = Fonts.MEDIUM.getWidth("Example Effect", FONT_SIZE);
-            float duration = Fonts.MEDIUM.getWidth("00:00", FONT_SIZE);
-            return Math.max(target, LEFT_WIDTH + 6f + name + 9f + duration + 8f + 5f);
-        }
-
+        float target = Math.max(MIN_OPEN_WIDTH, 29f + Fonts.MEDIUM.getWidth("Potions", 9f));
+        if (example) target = Math.max(target, 24f + Fonts.MEDIUM.getWidth("Speed II", FONT_SIZE) + Fonts.MEDIUM.getWidth("01:24", FONT_SIZE));
         for (PotionEntry entry : entries) {
-            if (!entry.visible && entry.animation < 0.005f) {
-                continue;
-            }
-
-            float name = Fonts.MEDIUM.getWidth(entry.name, FONT_SIZE);
-            float duration = Fonts.MEDIUM.getWidth(entry.duration, FONT_SIZE);
-
-            target = Math.max(
-                    target,
-                    LEFT_WIDTH + 6f + name + 9f + duration + 8f + 5f
-            );
+            if (entry.visible || entry.animation > .001f) target = Math.max(target, 24f + Fonts.MEDIUM.getWidth(entry.name, FONT_SIZE) + Fonts.MEDIUM.getWidth(entry.duration, FONT_SIZE));
         }
-
-        if (!hasTargetEntries() && !hasVisibleEntries()) {
-            target = CLOSED_WIDTH;
-        }
-
-        return target;
+        return Math.min(190f, target);
     }
 
     private float calculateHeight(boolean example) {
-        if (example) {
-            return BASE_HEIGHT;
-        }
-
-        float rows = getAnimatedRowsHeight();
-
-        if (rows <= ROW_HEIGHT) {
-            return BASE_HEIGHT;
-        }
-
-        return Math.max(BASE_HEIGHT, rows + VERTICAL_PADDING * 2f);
+        return BASE_HEIGHT + 4f + (example ? ROW_HEIGHT : getAnimatedRowsHeight());
     }
 
     private float getAnimatedRowsHeight() {
@@ -435,7 +223,7 @@ public class Potions extends AbstractHudElement {
                     entry.animation,
                     entry.visible ? 1f : 0f,
                     delta,
-                    entry.visible ? 9.5f : 11.5f
+                    entry.visible ? 5.5f : 6.5f
             );
 
             if (entry.animation < 0.0001f) {
@@ -479,7 +267,7 @@ public class Potions extends AbstractHudElement {
 
     private String formatDuration(int ticks) {
         if (ticks == -1) {
-            return "∞";
+            return "--:--";
         }
 
         int totalSeconds = Math.max(0, ticks / 20);

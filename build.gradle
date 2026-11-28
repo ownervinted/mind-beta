@@ -11,7 +11,7 @@ base {
 }
 
 repositories {
-    maven { url 'https://jitpack.io' }
+    maven { url = 'https://jitpack.io' }
     maven { url = 'https://maven.maxhenkel.de/repository/public' }
 }
 
@@ -20,6 +20,7 @@ loom {
 }
 
 dependencies {
+    include(implementation('com.github.weisj:jsvg:2.2.0'))
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -31,7 +32,12 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     implementation "org.luaj:luaj-jse:3.0.1"
     include "org.luaj:luaj-jse:3.0.1"
-    modImplementation files("src/main/resources/META-INF/jars/reglass-1.21.11-2.1.1.jar")
+
+    implementation "org.endlesssource.mediainterface:core:3.0.0"
+    implementation "org.endlesssource.mediainterface:windows:3.0.0"
+
+    include "org.endlesssource.mediainterface:core:3.0.0"
+    include "org.endlesssource.mediainterface:windows:3.0.0"
 }
 
 processResources {
@@ -66,5 +72,7 @@ publishing {
         }
     }
     repositories {
+        mavenCentral()
     }
+
 }

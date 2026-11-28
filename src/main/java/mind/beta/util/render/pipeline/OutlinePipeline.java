@@ -181,9 +181,9 @@ public class OutlinePipeline {
 
         try (RenderPass renderPass = encoder.createRenderPass(
                 () -> "minecraft:outline_pass",
-                client.getFramebuffer().getColorAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.color(client),
                 OptionalInt.empty(),
-                client.getFramebuffer().getDepthAttachmentView(),
+                mind.beta.util.render.GuiLayerTarget.depth(client),
                 OptionalDouble.empty())) {
 
             renderPass.setPipeline(PIPELINE);

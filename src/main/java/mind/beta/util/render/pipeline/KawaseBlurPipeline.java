@@ -5,6 +5,8 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -36,6 +38,14 @@ public class KawaseBlurPipeline {
     private static final Identifier UP_VERTEX_SHADER = Identifier.of("mind", "core/blur/kawase_up");
     private static final Identifier UP_FRAGMENT_SHADER = Identifier.of("mind", "core/blur/kawase_up");
 
+
+
+
+    private static final BlendFunction REPLACE_BLEND = new BlendFunction(
+            SourceFactor.ONE, DestFactor.ZERO,
+            SourceFactor.ONE, DestFactor.ZERO
+    );
+
     private static final RenderPipeline DOWN_PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
                     .withLocation(DOWN_PIPELINE_ID)
@@ -44,7 +54,7 @@ public class KawaseBlurPipeline {
                     .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                     .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
                     .withSampler("Sampler0")
-                    .withBlend(BlendFunction.TRANSLUCENT)
+                    .withBlend(REPLACE_BLEND)
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                     .withDepthWrite(false)
                     .withCull(false)
@@ -59,7 +69,7 @@ public class KawaseBlurPipeline {
                     .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                     .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
                     .withSampler("Sampler0")
-                    .withBlend(BlendFunction.TRANSLUCENT)
+                    .withBlend(REPLACE_BLEND)
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                     .withDepthWrite(false)
                     .withCull(false)
@@ -93,6 +103,14 @@ public class KawaseBlurPipeline {
     private int lastWidth = 0;
     private int lastHeight = 0;
     private boolean initialized = false;
+    private float sampleLeft, sampleBottom, sampleRight = 1f, sampleTop = 1f;
+
+    public void setSampleBounds(float left, float bottom, float right, float top) {
+        sampleLeft = left;
+        sampleBottom = bottom;
+        sampleRight = right;
+        sampleTop = top;
+    }
 
     public KawaseBlurPipeline() {
     }
@@ -324,6 +342,10 @@ public class KawaseBlurPipeline {
         dataBuffer.putFloat(height);
         dataBuffer.putFloat(offset);
         dataBuffer.putFloat(0);
+        dataBuffer.putFloat(sampleLeft);
+        dataBuffer.putFloat(sampleBottom);
+        dataBuffer.putFloat(sampleRight);
+        dataBuffer.putFloat(sampleTop);
         dataBuffer.flip();
     }
 

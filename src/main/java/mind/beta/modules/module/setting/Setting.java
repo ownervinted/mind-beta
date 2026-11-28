@@ -2,6 +2,7 @@ package mind.beta.modules.module.setting;
 
 import lombok.Getter;
 import lombok.Setter;
+import mind.beta.screens.clickgui.GuiLocalization;
 
 import java.util.function.Supplier;
 
@@ -20,6 +21,10 @@ public class Setting {
     public Setting(String name, String description) {
         this.name = name;
         this.description = description;
+    }
+
+    public String getDescription() {
+        return GuiLocalization.settingDescription(name, description);
     }
 
     public boolean isVisible() {

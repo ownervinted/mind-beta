@@ -7,7 +7,6 @@ import mind.beta.events.api.EventManager;
 import mind.beta.modules.impl.combat.aura.attack.AttackExecutor;
 import mind.beta.modules.module.ModuleRepository;
 import mind.beta.modules.module.*;
-import mind.beta.screens.clickgui.ClickGui;
 import mind.beta.scripting.ScriptManager;
 import mind.beta.util.config.ConfigSystem;
 import mind.beta.util.config.impl.bind.BindConfig;
@@ -36,7 +35,6 @@ public class Manager {
     private ModuleRepository moduleRepository;
     private ModuleSwitcher moduleSwitcher;
     private ScriptManager scriptManager;
-    private ClickGui clickgui;
     private ConfigSystem configSystem;
     private CommandManager commandManager;
     private TPSCalculate tpsCalculate;
@@ -57,7 +55,6 @@ public class Manager {
 
         tpsCalculate = new TPSCalculate();
 
-        clickgui = new ClickGui();
         eventManager = new EventManager();
         renderCore = new RenderCore();
         scissor = new Scissor();

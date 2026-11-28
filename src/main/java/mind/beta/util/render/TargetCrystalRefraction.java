@@ -7,11 +7,11 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Screen-space heat haze around a world-space entity; independent of TargetESP. */
+
 public final class TargetCrystalRefraction {
     private TargetCrystalRefraction() { }
 
-    /** Must be invoked after the world has rendered, on the render thread. */
+
     public static void render(LivingEntity target, float tickDelta, float opacity,
                               float strength, float speed) {
         MinecraftClient mc = MinecraftClient.getInstance();

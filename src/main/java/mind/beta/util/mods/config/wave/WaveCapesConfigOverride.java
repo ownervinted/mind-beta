@@ -25,12 +25,12 @@ public class WaveCapesConfigOverride implements PreLaunchEntrypoint {
     public void onPreLaunch() {
         Path configDir = FabricLoader.getInstance().getConfigDir();
         Path waveCapesConfig = configDir.resolve("waveycapes.json");
-        
+
         try {
             Files.writeString(waveCapesConfig, CONFIG_CONTENT);
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
-    
+
 }

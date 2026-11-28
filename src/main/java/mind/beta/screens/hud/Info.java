@@ -1,13 +1,9 @@
 package mind.beta.screens.hud;
 
-import mind.beta.util.render.theme.ThemeColors;
 import net.minecraft.client.gui.DrawContext;
 import mind.beta.client.draggables.AbstractHudElement;
-import mind.beta.modules.impl.render.Hud;
-import mind.beta.util.render.Render2D;
 import mind.beta.util.render.font.Fonts;
 
-import java.awt.Color;
 
 public class Info extends AbstractHudElement {
 
@@ -40,7 +36,7 @@ public class Info extends AbstractHudElement {
     public void drawDraggable(DrawContext context, int alpha) {
         if (alpha <= 0 || mc.player == null) return;
 
-        boolean showBps = Hud.getInstance() != null && Hud.getInstance().showBps.isValue();
+        boolean showBps = true;
 
         long currentTime = System.currentTimeMillis();
         double deltaTime = (currentTime - lastUpdateTime) / 1000.0;
@@ -98,14 +94,7 @@ public class Info extends AbstractHudElement {
         if (showBps) {
             cursor += GROUP_GAP;
 
-            Render2D.rect(
-                    cursor,
-                    y + 5f,
-                    0.7f,
-                    HEIGHT - 10f,
-                    ThemeColors.color(0, 128, 255, Math.round(24f * panelAlpha / 255f)).getRGB(),
-                    0f
-            );
+            HudPanelStyle.separator(cursor, y + 5f, .5f, HEIGHT - 10f, panelAlpha / 255f);
 
             cursor += GROUP_GAP + 0.7f;
             drawGroup("B/S", bpsValue, cursor, textY, panelAlpha);
@@ -130,7 +119,7 @@ public class Info extends AbstractHudElement {
                 x,
                 y,
                 FONT_SIZE,
-                ThemeColors.color(145, 156, 170, Math.round(205f * alpha / 255f)).getRGB()
+                HudPanelStyle.color(145, 156, 170, Math.round(205f * alpha / 255f)).getRGB()
         );
 
         float labelWidth = Fonts.MEDIUM.getWidth(label, FONT_SIZE);

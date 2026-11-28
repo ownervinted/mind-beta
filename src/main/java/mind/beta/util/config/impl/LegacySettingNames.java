@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Map;
 
-                                                                             
+
 final class LegacySettingNames {
     private static final Map<String, String> NAMES = Map.ofEntries(
             java.util.Map.entry("\u0417\u0430\u0434\u0435\u0440\u0436\u043a\u0430", "Delay"),

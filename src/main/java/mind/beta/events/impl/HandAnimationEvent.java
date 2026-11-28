@@ -17,4 +17,5 @@ public class HandAnimationEvent extends EventCancellable {
     MatrixStack matrices;
     Hand hand;
     float swingProgress;
+    float equipProgress;
 }

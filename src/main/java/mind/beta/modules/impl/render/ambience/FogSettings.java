@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.render.ambience;
 
@@ -11,6 +11,18 @@ import mind.beta.modules.module.setting.implement.SelectSetting;
 import mind.beta.modules.module.setting.implement.SliderSettings;
 
 public final class FogSettings {
+    public final SelectSetting mode = new SelectSetting("Fog Mode")
+            .value("Fog", "Fog Blur").selected("Fog").visible(this::isEnabled);
+    public final SliderSettings blurRadius = new SliderSettings("Fog Blur Radius", "Maximum blur radius in screen pixels")
+            .range(1, 16).setValue(7).visible(() -> isEnabled() && mode.isSelected("Fog Blur"));
+    public final SliderSettings height = new SliderSettings("Fog Height", "World height of the mist layer")
+            .range(-64, 320).setValue(70).visible(this::isEnabled);
+    public final SliderSettings heightFalloff = new SliderSettings("Fog Softness", "Vertical transition in blocks")
+            .range(8, 160).setValue(48).visible(this::isEnabled);
+    public final SliderSettings mist = new SliderSettings("Fog Mist", "Soft animated density variation")
+            .range(0, 100).setValue(35).visible(this::isEnabled);
+    public final SliderSettings speed = new SliderSettings("Fog Speed", "Mist drift speed")
+            .range(0, 200).setValue(25).visible(this::isEnabled);
 
     public final BooleanSetting enabled = new BooleanSetting("Fog", "Separate atmospheric fog")
             .setValue(false);
@@ -47,12 +59,13 @@ public final class FogSettings {
     public Setting[] settings() {
         return new Setting[]{
                 enabled,
+                mode,
+                blurRadius,
                 density,
                 startDistance,
                 distance,
-                colorMode,
-                colorStrength,
-                color
+                height, heightFalloff, mist, speed,
+                colorMode, color, colorStrength
         };
     }
 

@@ -27,6 +27,15 @@ public class Scissor {
         int scissorWidth = (int) (width * guiScale);
         int scissorHeight = (int) (height * guiScale);
 
+        if (GuiTransform.isPreciseClip()) {
+            int right = (int) Math.ceil((x + width) * guiScale);
+            int top = (int) Math.ceil(windowHeight - y * guiScale);
+            scissorX = (int) Math.floor(x * guiScale);
+            scissorY = (int) Math.floor(windowHeight - (y + height) * guiScale);
+            scissorWidth = width > 0 ? right - scissorX : 0;
+            scissorHeight = height > 0 ? top - scissorY : 0;
+        }
+
         scissorX = Math.max(0, scissorX);
         scissorY = Math.max(0, scissorY);
         scissorWidth = Math.max(0, scissorWidth);

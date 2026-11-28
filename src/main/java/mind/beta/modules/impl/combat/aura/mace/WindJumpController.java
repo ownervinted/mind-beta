@@ -1,6 +1,6 @@
-/*
- * Copyright (c) Mind beta
- */
+
+
+
 
 package mind.beta.modules.impl.combat.aura.mace;
 
@@ -26,7 +26,7 @@ import mind.beta.modules.impl.combat.aura.impl.LinearRotation;
 import mind.beta.modules.module.ModuleStructure;
 import mind.beta.modules.module.setting.implement.BindSetting;
 import mind.beta.modules.module.setting.implement.SelectSetting;
-import mind.beta.screens.clickgui.impl.settingsrender.BindComponent;
+import mind.beta.util.modules.BindKeys;
 import mind.beta.util.inventory.InventoryUtils;
 import mind.beta.util.inventory.MovementController;
 import mind.beta.util.inventory.SwapSettings;
@@ -142,7 +142,7 @@ public final class WindJumpController implements IMinecraft {
         boolean matches = false;
 
         if (bindType == 2) {
-            if (bindKey == BindComponent.MIDDLE_MOUSE_BIND
+            if (bindKey == BindKeys.MIDDLE_MOUSE_BIND
                     && e.type() == InputUtil.Type.MOUSE
                     && e.key() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
                 matches = true;
@@ -169,9 +169,9 @@ public final class WindJumpController implements IMinecraft {
         if (bindType != 2) return;
 
         boolean matches = false;
-        if (bindKey == BindComponent.SCROLL_UP_BIND && e.getVertical() > 0) {
+        if (bindKey == BindKeys.SCROLL_UP_BIND && e.getVertical() > 0) {
             matches = true;
-        } else if (bindKey == BindComponent.SCROLL_DOWN_BIND && e.getVertical() < 0) {
+        } else if (bindKey == BindKeys.SCROLL_DOWN_BIND && e.getVertical() < 0) {
             matches = true;
         }
 

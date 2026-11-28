@@ -31,7 +31,6 @@ import mind.beta.events.impl.SetScreenEvent;
 import mind.beta.modules.impl.combat.Aura;
 import mind.beta.modules.impl.combat.NoInteract;
 import mind.beta.modules.impl.render.Hud;
-import mind.beta.screens.clickgui.ClickGui;
 import mind.beta.util.config.ConfigSystem;
 import mind.beta.util.render.font.FontRenderer;
 import mind.beta.util.session.SessionChanger;
@@ -74,6 +73,10 @@ public abstract class MinecraftClientMixin {
 
     @Inject(method = "stop", at = @At("HEAD"))
     private void onStop(CallbackInfo ci) {
+        mind.beta.screens.hud.HudPanelStyle.close();
+        mind.beta.util.render.AtmospherePipeline.getInstance().close();
+        mind.beta.util.render.SkyPipeline.getInstance().close();
+        mind.beta.util.render.RainPipeline.getInstance().close();
         ConfigSystem configSystem = ConfigSystem.getInstance();
         if (configSystem != null) {
             configSystem.shutdown();
@@ -104,6 +107,7 @@ public abstract class MinecraftClientMixin {
     @Inject(method = "tick", at = @At("HEAD"))
     private void onTick(CallbackInfo ci) {
         MinecraftClient mc = MinecraftClient.getInstance();
+        mind.beta.util.render.SeasonVisuals.sync(mc);
         if (mc.player == null || mc.world == null) return;
 
         Hud hud = Hud.getInstance();
@@ -119,13 +123,6 @@ public abstract class MinecraftClientMixin {
     @Inject(method = "setScreen", at = @At(value = "HEAD"), cancellable = true)
     public void setScreenHook(Screen screen, CallbackInfo ci) {
         MinecraftClient client = (MinecraftClient) (Object) this;
-
-        if (client.currentScreen instanceof ClickGui clickGui) {
-            if (clickGui.isClosing() && screen == null) {
-                ci.cancel();
-                return;
-            }
-        }
 
         SetScreenEvent event = new SetScreenEvent(screen);
         EventManager.callEvent(event);
